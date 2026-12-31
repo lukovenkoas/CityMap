@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Дніпровський академічний театр</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;font:13px system-ui;background:#a9c7df}#ui{position:absolute;z-index:2;top:10px;left:10px;background:#fffd;padding:8px;border-radius:6px}button{padding:5px 9px;margin-right:4px}</style>
+<script type="importmap">{"imports":{"three":"../../viewer/lib/three.module.js","three/addons/":"../../viewer/lib/addons/"}}</script></head>
+<body><div id="ui"><b>Дніпровський академічний театр</b><br><button data-v="front">Главный фасад</button><button data-v="side">Боковой фасад</button><button data-v="top">Сверху</button><label><input id="ground" type="checkbox"> подложка</label></div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const r=new THREE.WebGLRenderer({antialias:true});r.setPixelRatio(devicePixelRatio);r.setSize(innerWidth,innerHeight);r.shadowMap.enabled=true;document.body.appendChild(r.domElement);
+const s=new THREE.Scene();s.background=new THREE.Color('#a9c7df');s.add(new THREE.HemisphereLight(0xddeeff,0x665544,1.4));const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-50,80,-60);sun.castShadow=true;s.add(sun);
+const c=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.2,500);const o=new OrbitControls(c,r.domElement);const P=(x,y,z)=>new THREE.Vector3(x,z,-y);
+const views={front:[P(0,-58,12),P(0,0,7)],side:[P(48,0,13),P(0,0,7)],top:[P(0,0,90),P(0,0,0)]};function view(k){c.position.copy(views[k][0]);o.target.copy(views[k][1]);o.update();}document.querySelectorAll('button').forEach(b=>b.onclick=()=>view(b.dataset.v));
+let gnd;new GLTFLoader().load('theatre2.glb',g=>{g.scene.traverse(x=>{if(x.isMesh){x.castShadow=x.receiveShadow=true}if(x.name==='Ground')gnd=x});s.add(g.scene);window.__loaded=true;view('front')},undefined,e=>{document.body.dataset.error=e.message});document.querySelector('#ground').onchange=e=>{if(gnd)gnd.visible=e.target.checked};addEventListener('resize',()=>{c.aspect=innerWidth/innerHeight;c.updateProjectionMatrix();r.setSize(innerWidth,innerHeight)});r.setAnimationLoop(()=>{o.update();r.render(s,c)});
+</script></body></html>

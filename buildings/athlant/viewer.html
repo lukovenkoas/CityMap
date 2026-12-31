@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>ЖК «Атлант» — просмотр athlant.glb</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; font: 13px system-ui, sans-serif; }
+  #ui { position: absolute; top: 8px; left: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+  #ui button { padding: 5px 9px; border: 1px solid #889; background: #fffd; border-radius: 4px; cursor: pointer; }
+  #ui label { background: #fffd; padding: 5px 8px; border-radius: 4px; }
+</style>
+<!-- открывать через сервер проекта: python tools/serve.py -> http://localhost:8080/buildings/athlant/viewer.html -->
+<script type="importmap">
+{ "imports": { "three": "../../viewer/lib/three.module.js", "three/addons/": "../../viewer/lib/addons/" } }
+</script>
+</head>
+<body>
+<div id="ui">
+  <button data-v="s">С юга (фото)</button>
+  <button data-v="e">С востока (фото)</button>
+  <button data-v="sw">Из ЖК на юго-запад</button>
+  <button data-v="cne">Двор на северо-восток</button>
+  <button data-v="c">Внутри двора</button>
+  <button data-v="nw">С северо-запада</button>
+  <button data-v="top">Сверху</button>
+  <label><input type="checkbox" id="ground" checked> рельеф</label>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9cc4e8);
+{ // окружение для отражений стекла — градиентное небо, как в основном просмотрщике карты
+  const env = new THREE.Scene();
+  env.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    uniforms: { top: { value: new THREE.Color('#4f86c6') }, hor: { value: new THREE.Color('#cfe0ef') }, gnd: { value: new THREE.Color('#7a7466') } },
+    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader: 'uniform vec3 top; uniform vec3 hor; uniform vec3 gnd; varying vec3 vP; void main(){ vec3 c = vP.y > 0.0 ? mix(hor, top, pow(vP.y,0.55)) : mix(hor, gnd, min(1.0, -vP.y*6.0)); gl_FragColor = vec4(c,1.0); }',
+  })));
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(env, 0.02).texture;
+  scene.environmentIntensity = 0.55;
+}
+scene.add(new THREE.HemisphereLight(0xdfefff, 0x6d6650, 0.9));
+const sun = new THREE.DirectionalLight(0xffffff, 2.4);
+sun.position.set(60, 90, 40);
+sun.castShadow = true;
+Object.assign(sun.shadow.camera, { left: -120, right: 120, top: 120, bottom: -120, far: 400 });
+sun.shadow.bias = -0.0004;
+sun.shadow.mapSize.set(4096, 4096);
+scene.add(sun);
+
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.5, 2000);
+const controls = new OrbitControls(camera, renderer.domElement);
+
+// точки в осях генератора (x восток, y север, z вверх) -> three (x, z, -y)
+const P = (x, y, z) => new THREE.Vector3(x, z, -y);
+const views = {
+  s:   [P(8, -100, 1.7),  P(-22, -52, 20)],
+  e:   [P(58, -22, 2),    P(0, -22, 19)],
+  sw:  [P(-28, 4, 11),    P(-62, -40, 6)],
+  cne: [P(-46, -30, 1.7), P(-14, -4, 26)],
+  c:   [P(-62, -18, 1.7), P(-18, -24, 24)],
+  nw:  [P(-80, 60, 30),   P(-25, -15, 15)],
+  top: [P(-25, -20, 190), P(-25, -21, 0)],
+};
+function setView(k) { camera.position.copy(views[k][0]); controls.target.copy(views[k][1]); controls.update(); }
+document.querySelectorAll('#ui button').forEach(b => b.onclick = () => setView(b.dataset.v));
+
+let ground;
+new GLTFLoader().load('athlant.glb', g => {
+  g.scene.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; if (o.name === 'Ground') ground = o; });
+  scene.add(g.scene);
+  window.__loaded = true;
+});
+document.getElementById('ground').onchange = e => { if (ground) ground.visible = e.target.checked; };
+
+setView(new URLSearchParams(location.search).get('v') || 's');
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>

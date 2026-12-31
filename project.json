@@ -1,0 +1,101 @@
+{
+ "name": "Локальная 3D-карта: Днепр, центр от вокзала до Монастирського острова (ЖК «Баку»)",
+ "crs": {
+  "exchange": "EPSG:4326 (WGS84)",
+  "scene": "локальная равнопромежуточная проекция вокруг origin, метры; x восток, y север, z вверх",
+  "origin": {
+   "lat": 48.468648,
+   "lon": 35.022258,
+   "note": "совпадает с origin модели home/model.glb"
+  },
+  "elevation_origin_m": 71.01
+ },
+ "boundary": {
+  "core": "boundary/area.geojson",
+  "load_area": "boundary/load_area.geojson",
+  "builder": "tools/build_boundary.py",
+  "sketch": "boundary/sketch_ext3.geojson (набросок пользователя 2026-12-30, привязан по 4 точкам; ориентир, граница проведена по улицам и воде)",
+  "previous": "boundary/load_area_v2.geojson (область до расширения 2026-12-30)"
+ },
+ "datasets": [
+  {
+   "id": "osm",
+   "file": "source/osm/raw_bbox.json",
+   "source": "OpenStreetMap via Overpass API",
+   "osm_base_timestamp": "2026-12-30T10:30:36Z",
+   "downloaded": "2026-12-30",
+   "license": "ODbL 1.0",
+   "attribution": "© участники OpenStreetMap",
+   "importer": "tools/fetch_osm.py (bbox 48.436,34.995 — 48.497,35.095; прежняя выгрузка сохраняется как raw_bbox_<дата>.json)"
+  },
+  {
+   "id": "dem",
+   "file": "source/terrain/Copernicus_DSM_COG_10_N48_00_E035_00_DEM.tif",
+   "source": "Copernicus DEM GLO-30 (AWS open data)",
+   "downloaded": "2026-12-29",
+   "license": "Copernicus DEM licence (свободное использование с атрибуцией)",
+   "attribution": "© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA",
+   "note": "это DSM (с крышами и кронами); рельеф получен фильтром 15-го перцентиля 5x5 + сглаживание — оценка"
+  },
+  {
+   "id": "home",
+   "file": "home/model.glb",
+   "source": "индивидуальная модель (home/build_baku.py)",
+   "metadata": "home/metadata.json"
+  },
+  {
+   "id": "overrides",
+   "file": "custom/overrides.json",
+   "source": "ручные правки пользователя"
+  },
+  {
+   "id": "khrushchyovka",
+   "file": "buildings/khrushchyovka/khrushchyovka.py",
+   "source": "типовая модель пользователя (процедурный генератор Blender); варианты длины — tools/gen_khrushchyovka.py -> processed/models/khrushchyovka.glb"
+  },
+  {
+   "id": "trc",
+   "file": "buildings/trc/trc.glb",
+   "source": "модель ТРЦ «Приозерний» с магазином «Теремок» и пристройкой (buildings/trc/build_trc.py) по фото пользователя; контуры и рельеф — вырезка из карты buildings/trc/site.json; детали и высоты — оценка по фото, рекламные щиты обобщённые"
+  },
+  {
+   "id": "ozerka",
+   "file": "buildings/ozerka/ozerka.glb",
+   "source": "модель рынка «Озерка» на всю территорию OSM way/61335323 (buildings/ozerka/build_ozerka.py) по фото пользователя: главный корпус, крылья и магазины фасада, ротонда, павильоны по контурам OSM, процедурные крытые ряды; контуры и рельеф — вырезка из карты buildings/ozerka/site.json; высоты и расположение рядов — оценка, вывески рядов обобщённые"
+  },
+  {
+   "id": "theatre",
+   "file": "buildings/theatre/theatre.glb",
+   "source": "модель пользователя: Літній театр «Мушля», парк ім. Л. Глоби (buildings/theatre/build_theatre.py); высоты — оценка по фотографиям (см. buildings/theatre/README.md)"
+  },
+  {
+   "id": "theatre2",
+   "file": "buildings/theatre2/theatre2.glb",
+   "source": "модель Дніпровського академічного театру, OSM way/217655318 (buildings/theatre2/build_theatre2.py) по трём фото пользователя: главный фасад с колоннадой, боковой рустованный фасад, сценический объём; контур и рельеф — вырезка из карты buildings/theatre2/site.json; габариты, этажность, высоты и декоративные детали — оценка по фото (см. buildings/theatre2/README.md)",
+   "created": "2026-12-30"
+  },
+  {
+   "id": "athlant",
+   "file": "buildings/athlant/athlant.glb",
+   "source": "модель ЖК «Атлант», вул. Володимира Антоновича, 36: пять смыкающихся корпусов 36-К, 36-Д, 36-Б, 36-А, 36-М (OSM way/1221531503, 1479977683, 1479977682, 1479977681, 1479977680; buildings/athlant/build_athlant.py) по фото пользователя; контуры и рельеф — вырезка из карты buildings/athlant/site.json; этажность (12), высоты, выносы эркеров и витражей, состав модулей фасадов — оценка по фото (см. buildings/athlant/README.md)",
+   "created": "2026-12-30"
+  },
+  {
+   "id": "mayak",
+   "file": "buildings/mayak/mayak.glb",
+   "source": "модель ЖК (БФК) «MAYAK», вул. Січеславська Набережна, 53-А, OSM way/1153608329 (buildings/mayak/build_mayak.py) по фото пользователя: башня (высокий корпус с косым верхом, кирпичный северный фасад с колонной балконов, низкий корпус с коньком) на стилобате с кирпичным навесом на колоннах; контур, части building:part и рельеф — вырезка из карты buildings/mayak/site.json; общая высота 127 м — из открытых источников в интернете (не проектная документация), этажность 36 (4 уровня стилобата + 32 этажа башни) — по данным пользователя и объявлений; раскладка корпусов в плане, уклоны кровель и детали — оценка по фото",
+   "created": "2026-12-30"
+  }
+ ],
+ "viewer": {
+  "app": "viewer/index.html",
+  "library": "three.js 0.188.0 (MIT), локальная копия viewer/lib",
+  "run": "python tools/serve.py  ->  http://localhost:8080/viewer/"
+ },
+ "processed": "processed/scene.json",
+ "not_yet_compared": [
+  "Overture Maps Buildings",
+  "Microsoft Global ML Building Footprints",
+  "исторический импорт зданий Днепра (2015)"
+ ]
+}

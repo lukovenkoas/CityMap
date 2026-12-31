@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Днепр 3D — центр (ЖК «Баку»)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "./lib/three.module.js", "three/addons/": "./lib/addons/" } }
+</script>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="loading">Загрузка сцены…</div>
+
+<div class="panel" id="top">
+  <div class="title">Днепр 3D <span class="muted">центр: от вокзала до Монастирського острова</span></div>
+  <div class="row">
+    <button id="btnHome">К дому</button>
+    <button id="btnOverview">Обзор</button>
+    <button id="btnTop">Сверху</button>
+    <button id="btnOrient">↑ север</button>
+  </div>
+  <div class="row">
+    <label><input type="checkbox" id="chkTrees" checked> деревья</label>
+    <label><input type="checkbox" id="chkFences" checked> заборы</label>
+    <label><input type="checkbox" id="chkLabels" checked> подписи</label>
+    <label><input type="checkbox" id="chkContext" checked> контекст</label>
+    <label><input type="checkbox" id="chkShadows" checked> тени</label>
+  </div>
+  <div class="row">
+    <span class="muted">Солнце</span>
+    <select id="selMonth">
+      <option value="3">март</option><option value="6" selected>июнь</option>
+      <option value="9">сентябрь</option><option value="12">декабрь</option>
+    </select>
+    <input type="range" id="rngHour" min="5" max="21" step="0.25" value="16">
+    <span id="lblHour">16:00</span>
+  </div>
+  <div class="hint">ЛКМ — сдвигать · ПКМ — вращать · колесо — масштаб · WASD — движение (Shift быстрее) · клик по зданию — сведения</div>
+</div>
+
+<div class="panel" id="info" hidden>
+  <button id="infoClose" title="Закрыть">×</button>
+  <div id="infoBody"></div>
+</div>
+
+<div id="compass" title="Север. Клик — выровнять вид по выбранной ориентации"><div id="needle">N</div></div>
+<div id="status"></div>
+<div id="attrib">© участники OpenStreetMap (ODbL) · Copernicus DEM GLO-30 © DLR e.V./Airbus, ESA · three.js (MIT)</div>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>

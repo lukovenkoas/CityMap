@@ -1,0 +1,47 @@
+{
+ "_comment": "Ручные правки зданий поверх OSM. Ключ — OSM id (как в processed/review_near.csv). Значения — теги OSM (building:levels, height, roof:shape, roof:colour, building:colour, min_height ...) и/или style: res | brick | panel | stalinka | house | office | school | ind | shop | glass; model: khrushchyovka (поставить типовую модель) | none (запретить автоподбор); front: flip (развернуть подъезды на другую сторону). Поле note — свободный комментарий. После правки: python tools/build_scene.py",
+ "_example_way/89596717": {
+  "building:levels": 3,
+  "building:colour": "#e6d3b3",
+  "roof:shape": "flat",
+  "note": "пример: уберите _example_, чтобы правка применилась"
+ },
+ "way/148692040": {
+  "building:levels": 6,
+  "note": "ТРЦ «Приозерний»: 6 этажей — по наблюдению пользователя (фото с ул. Степана Бандеры); в OSM 4"
+ },
+ "way/89246533": {
+  "building:levels": 9,
+  "style": "brick",
+  "roof:shape": "flat",
+  "note": "Старокозацька 70-А: советская кирпичная 9-этажка — по словам пользователя; в OSM этажности нет"
+ },
+ "way/207172085": {
+  "name": "Центральний міський ринок «Озерка»",
+  "note": "главный корпус рынка: в OSM без имени (имя — у территории way/61335323); модель buildings/ozerka"
+ },
+ "way/89596741": {
+  "building:levels": 5,
+  "model": "khrushchyovka",
+  "note": "д. 4: хрущёвка, 5 эт. — по словам пользователя; в OSM 2 эт. Пятно OSM шире типовой (18,5 м против 12–14), модель стоит по центру пятна"
+ },
+ "way/89596851": {
+  "building:levels": 5,
+  "model": "khrushchyovka",
+  "note": "д. 6: хрущёвка, 5 эт. — по словам пользователя; в OSM 1 эт."
+ },
+ "way/89596821": {
+  "building:levels": 5,
+  "model": "khrushchyovka",
+  "note": "вул. Володимира Антоновича, 6-А: хрущёвка, 5 эт. — по словам пользователя; в OSM этажности нет"
+ },
+ "way/89596859": {
+  "building:levels": 5,
+  "model": "khrushchyovka",
+  "note": "д. 6-В: хрущёвка, 5 эт. — по словам пользователя; в OSM этажности нет"
+ },
+ "way/1158837767": {
+  "building:levels": 11,
+  "note": "вул. Володимира Антоновича, 36-Л (ЖК «Атлант», отдельный корпус): высотка в 11 этажей, как way/89246496 — по словам пользователя; в OSM этажности нет, раньше бралась по «серии» с двухэтажным way/91316190"
+ }
+}
