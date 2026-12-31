@@ -134,6 +134,11 @@ async function main() {
   SCENE = await (await fetch(DATA + 'scene.json')).json();
   BUILDINGS = await (await fetch(DATA + SCENE.buildings)).json();
   const loader = new GLTFLoader();
+  const loadGLB = loader.loadAsync.bind(loader);
+  loader.loadAsync = async (url, ...args) => {
+    try { return await loadGLB(url, ...args); }
+    catch (error) { throw new Error(`${url}: ${error.message}`, { cause: error }); }
+  };
 
   // материалы фасадов/крыш: общие на все чанки
   const mats = {};
@@ -280,6 +285,19 @@ async function main() {
 
   updateSun();
   view('home', true);
+  // Ссылка на конкретное здание: удобно сверять индивидуальные модели в полной сцене.
+  const focusId = new URLSearchParams(location.search).get('focus');
+  const focus = BUILDINGS.find((b) => b.id === focusId);
+  if (focus?.footprint?.length) {
+    const xs = focus.footprint.map((p) => p[0]), ys = focus.footprint.map((p) => p[1]);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+    const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    const d = Math.max(50, Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)));
+    anim = null;
+    controls.target.set(cx, (focus.base_z ?? 0) + (focus.height_m ?? 10) / 2, -cy);
+    camera.position.copy(controls.target).add(new THREE.Vector3(d * .85, d * .85, -d));
+    controls.update(); invalidate(true);
+  }
   $('loading').remove();
 }
 

@@ -834,12 +834,12 @@ MODEL_LANDMARKS = {
         'note': 'Літній театр «Мушля» (парк ім. Л. Глоби): отдельная модель buildings/theatre (оболонка-сідло, '
                 'высоты — оценка по фото); поставлена по центру контура OSM, вода модели скрыта',
     },
-    'way/217655318': {
-        'file': '../buildings/theatre2/theatre2.glb', 'node': 'Academic_Theatre', 'az': 0.0, 'hide': ['Ground'],
-        'height': 20.4, 'levels': 3, 'z': 'min',
-        'note': 'Дніпровський академічний театр: отдельная модель buildings/theatre2 по трём фото пользователя; '
-                'главный фасад с колоннадой, боковой рустованный фасад и сценический объём. Контур и точка установки '
-                'из OSM way/217655318; размеры, высоты и декоративные детали — оценка по фото',
+    'way/1211198125': {
+        'file': '../buildings/theatre2/theatre2.glb', 'node': 'Academic_Theatre', 'az': 0.0, 'hide': [],
+        'height': 20.3, 'levels': 3, 'z': 'min', 'cover': 'way/30889180', 'cover_buffer': 2.0,
+        'note': 'Дніпровський академічний театр: план и направление из OSM way/1211198125; '
+                'перекрывающиеся контуры корпуса, сцены и колонн объединены отдельной моделью. '
+                'Высоты объёмов из OSM; фасады, капители, фронтон и обобщённые скульптуры — оценка по трём фото пользователя',
     },
     'way/1479977683': {
         'file': '../buildings/athlant/athlant.glb', 'node': 'ZhK_Atlant', 'az': 0.0, 'hide': ['Ground'],
@@ -1426,7 +1426,7 @@ def main():
     # площадки под зданиями: все контуры, кроме дома ЖК, ориентиров-моделей и навесов
     lm_skip = set(MODEL_LANDMARKS) | {po for L_ in MODEL_LANDMARKS.values() for v_ in L_.get('parts', {}).values()
                                       for po in (v_ if isinstance(v_, list) else [v_])}
-    lm_area = unary_union([element_polygon(ways[int(L_['cover'].split('/')[1])]) for L_ in MODEL_LANDMARKS.values()
+    lm_area = unary_union([element_polygon(ways[int(L_['cover'].split('/')[1])]).buffer(L_.get('cover_buffer', 0)) for L_ in MODEL_LANDMARKS.values()
                            if L_.get('cover') and int(L_['cover'].split('/')[1]) in ways] or [Polygon()])
     pad_polys = [pg for e, t, pg in bl if '%s/%d' % (e['type'], e['id']) not in lm_skip and t.get('building') != 'roof'
                  and not cover.contains(pg.representative_point()) and not lm_area.contains(pg.representative_point())]
@@ -1633,7 +1633,7 @@ def main():
         len({v['key'] for v in series.values()}), len(series),
         sum(1 for k, v in series.items() if v['levels'] and not num(bl[k][1].get('building:levels')))))
     landmarks = []
-    lm_cover = {lo: element_polygon(ways[int(L_['cover'].split('/')[1])]) for lo, L_ in MODEL_LANDMARKS.items()
+    lm_cover = {lo: element_polygon(ways[int(L_['cover'].split('/')[1])]).buffer(L_.get('cover_buffer', 0)) for lo, L_ in MODEL_LANDMARKS.items()
                 if L_.get('cover') and int(L_['cover'].split('/')[1]) in ways}
     part_of = {po: (lo, node) for lo, L_ in MODEL_LANDMARKS.items() for node, v_ in L_.get('parts', {}).items()
                for po in (v_ if isinstance(v_, list) else [v_])}
@@ -2336,7 +2336,7 @@ def main():
              'source': 'модель пользователя: Літній театр «Мушля», парк ім. Л. Глоби (buildings/theatre/build_theatre.py); '
                        'высоты — оценка по фотографиям (см. buildings/theatre/README.md)'},
             {'id': 'theatre2', 'file': 'buildings/theatre2/theatre2.glb',
-             'source': 'модель Дніпровського академічного театру, OSM way/217655318 '
+             'source': 'модель Дніпровського академічного театру, OSM way/1211198125 и перекрывающиеся контуры way/30889180 '
                        '(buildings/theatre2/build_theatre2.py) по трём фото пользователя: главный '
                        'фасад с колоннадой, боковой рустованный фасад, сценический объём; контур '
                        'и рельеф — вырезка из карты buildings/theatre2/site.json; габариты, '

@@ -1,0 +1,11 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>Проверка загрузки сцены</title><script type="importmap">{"imports":{"three":"../../viewer/lib/three.module.js","three/addons/":"../../viewer/lib/addons/"}}</script><body><h1>Проверка загрузки сцены</h1><pre id="result">Проверка…</pre><script type="module">
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const out=document.querySelector('#result');out.textContent='';
+const log=s=>out.textContent+=s+'\n';
+const loader=new GLTFLoader();
+const scene=await (await fetch('../../processed/scene.json')).json();
+for(const file of [...scene.tiles.map(t=>'../../processed/'+t.file),'theatre2.glb']){
+ try{const r=await fetch(file);const b=await r.arrayBuffer();log(file+': HTTP '+r.status+', '+b.byteLength+' байт');const g=await loader.parseAsync(b,new URL(file,location.href).href.replace(/[^/]+$/,''));log('GLB прочитан: '+g.scene.children.length+' корневых узлов');}catch(e){log(file+': '+e.name+': '+e.message);}
+}
+log('Проверка завершена');
+</script></body></html>

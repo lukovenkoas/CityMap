@@ -37401,22 +37401,6 @@
    "parts": {}
   },
   {
-   "file": "../buildings/theatre2/theatre2.glb",
-   "node": "Academic_Theatre",
-   "hide": [
-    "Ground"
-   ],
-   "pos": [
-    737.45,
-    -12.46,
-    -206.64
-   ],
-   "yaw": -0.0,
-   "bid": 3328,
-   "tier": "context",
-   "parts": {}
-  },
-  {
    "file": "../buildings/mayak/mayak.glb",
    "node": "ZhK_Mayak",
    "hide": [
@@ -37429,6 +37413,20 @@
    ],
    "yaw": -0.0,
    "bid": 5404,
+   "tier": "context",
+   "parts": {}
+  },
+  {
+   "file": "../buildings/theatre2/theatre2.glb",
+   "node": "Academic_Theatre",
+   "hide": [],
+   "pos": [
+    805.73,
+    -11.88,
+    -224.16
+   ],
+   "yaw": -0.0,
+   "bid": 5793,
    "tier": "context",
    "parts": {}
   },
@@ -64909,7 +64907,7 @@
    "kind": "poi",
    "pos": [
     802.9,
-    5.3,
+    -1.6,
     -219.0
    ]
   },
