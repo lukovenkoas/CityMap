@@ -803,8 +803,8 @@ def find_series(bl, skip):
 # ----------------------------------------------------------------------------- уникальные здания-модели
 # Готовые детальные модели вместо контура OSM. pos — центр контура OSM, высота — по рельефу под контуром;
 # az — азимут оси −Z модели (по часовой от севера). hide — узлы модели, которые на карте не нужны.
-# parts — соседние контуры OSM, которые уже есть в модели (узел модели -> OSM id): сами они не строятся,
-# а клик по такому узлу показывает карточку своего здания.
+# parts — соседние контуры OSM, которые уже есть в модели (узел модели -> OSM id или список id): сами они не
+# строятся, а клик по такому узлу показывает карточку своего здания (первого в списке).
 # cover — контур OSM территории, которую модель занимает целиком: здания, большая часть которых лежит в нём,
 # не строятся (их карточки остаются и указывают на модель), деревья внутри не ставятся.
 MODEL_LANDMARKS = {
@@ -862,6 +862,35 @@ MODEL_LANDMARKS = {
                 'стилобат из тёмного кирпича с навесом-поясом на колоннах к набережной. Высота 127 м — из открытых '
                 'источников, не из документации; раскладка корпусов, уклоны кровель и детали — оценка по фото',
     },
+    'relation/3206479': {
+        'file': '../buildings/menorah/menorah.glb', 'node': 'Menorah_Center', 'az': 0.0, 'hide': ['Ground'],
+        'height': 80.0, 'levels': 20, 'z': 'min',
+        'parts': {'Golden_Rose': ['way/83052069', 'way/1209178619', 'way/1209178620', 'way/1209178621',
+                                  'way/1209178622', 'way/1209178623'],
+                  'Annex_East': 'way/83052074', 'Annex_South': 'way/313806026', 'Wing_North': 'way/1209178624'},
+        'part_info': {'Golden_Rose': {'levels': 2, 'height': 14.8}, 'Annex_East': {'levels': 4, 'height': 13.6},
+                      'Annex_South': {'levels': 2, 'height': 8.0}, 'Wing_North': {'levels': 2, 'height': 8.0}},
+        'note': 'Многофункциональный центр «Менора» (вул. Шолом-Алейхема, 4): отдельная модель buildings/menorah '
+                'по фото пользователя. Семь башен-«свечей» буквой «Г» (квадраты 20 м и высоты 24.5/42/59.5/77 м — '
+                'из building:part OSM) с кремовой облицовкой, лентами зеркальных окон, двумя рядами узких окон с '
+                'бронзовыми решётками и тёмными утопленными углами; на башнях стеклянные «короны» (контуры OSM). '
+                'Во дворе — синагога «Золота Роза» с коринфским портиком и фронтоном со звездой Давида, белые '
+                'пристройки. Ритм этажей 3.5 м, высоты синагоги и восточной пристройки, детали — оценка по фото',
+    },
+    'way/1331908773': {
+        'file': '../buildings/most/most.glb', 'node': 'Most_City', 'az': 0.0, 'hide': ['Ground'],
+        'height': 45.1, 'levels': 8, 'z': 'min',
+        'parts': {'Tower_North': 'way/82817333', 'Tower_South': 'relation/20271340'},
+        'part_info': {'Tower_North': {'levels': 27, 'height': 105.0}, 'Tower_South': {'levels': 20, 'height': 83.4}},
+        'note': 'Комплекс «Мост-Сити» (вул. Королеви Єлизавети ІІ, 2): отдельная модель buildings/most по фото '
+                'пользователя. ТРЦ по 12 частям building:part OSM (6–8 эт.): облицовка из серо-бежевых плит, низ из '
+                'тёмного кирпича, витрины с вывесками магазинов OSM, рекламные щиты; консоль над входом на углу с '
+                'буквами «МОСТ / СИТИ ЦЕНТР», стеклянная пирамида и куб «МОСТ» на крыше, парковка на крыше '
+                'восточных корпусов, мостик над проездом. Две круглые башни на кольцевых паркингах: южная '
+                '(бизнес-центр, барабан с вывеской «РАДАБАНК», ~82 м) и северная (ЖК «Мост-сіті», решётчатая '
+                'корона, колонна балконов, крыша ~99 м по открытым источникам). Этаж ТРЦ 3.8 м, состав этажей '
+                'башен, расстановка витрин и щитов, тексты щитов — оценка по фото',
+    },
 }
 
 
@@ -880,7 +909,6 @@ UNIQUE_TODO = {
     'relation/6428027': {'name': 'Спасо-Преображенський собор',
                          'note': 'собор с куполом и колоннадой; сейчас — по building:part OSM'},
     'way/81127799': {'name': 'Свято-Троїцький собор', 'note': 'собор с куполами; сейчас — по building:part OSM'},
-    'relation/3206479': {'name': 'Центр «Менора»', 'note': 'комплекс из башен-«свечей»; сейчас — по building:part OSM'},
     'relation/2828442': {'name': 'Готель «Парус»', 'note': 'недостроенная высотка-«парус»; сейчас — по building:part OSM'},
     'relation/19249338': {'name': 'Театр опери та балету', 'note': 'здание театра; сейчас — по building:part OSM'},
     'way/1211225765': {'name': 'Ракети (Циклон-3, 8К99, 8К11)', 'style': 'ind',
@@ -1396,7 +1424,8 @@ def main():
         (bl if is_b else parts).append((e, t, pg))
 
     # площадки под зданиями: все контуры, кроме дома ЖК, ориентиров-моделей и навесов
-    lm_skip = set(MODEL_LANDMARKS) | {po for L_ in MODEL_LANDMARKS.values() for po in L_.get('parts', {}).values()}
+    lm_skip = set(MODEL_LANDMARKS) | {po for L_ in MODEL_LANDMARKS.values() for v_ in L_.get('parts', {}).values()
+                                      for po in (v_ if isinstance(v_, list) else [v_])}
     lm_area = unary_union([element_polygon(ways[int(L_['cover'].split('/')[1])]) for L_ in MODEL_LANDMARKS.values()
                            if L_.get('cover') and int(L_['cover'].split('/')[1]) in ways] or [Polygon()])
     pad_polys = [pg for e, t, pg in bl if '%s/%d' % (e['type'], e['id']) not in lm_skip and t.get('building') != 'roof'
@@ -1606,8 +1635,43 @@ def main():
     landmarks = []
     lm_cover = {lo: element_polygon(ways[int(L_['cover'].split('/')[1])]) for lo, L_ in MODEL_LANDMARKS.items()
                 if L_.get('cover') and int(L_['cover'].split('/')[1]) in ways}
-    part_of = {po: (lo, node) for lo, L_ in MODEL_LANDMARKS.items() for node, po in L_.get('parts', {}).items()}
+    part_of = {po: (lo, node) for lo, L_ in MODEL_LANDMARKS.items() for node, v_ in L_.get('parts', {}).items()
+               for po in (v_ if isinstance(v_, list) else [v_])}
+    part_first = {(lo, node): (v_[0] if isinstance(v_, list) else v_) for lo, L_ in MODEL_LANDMARKS.items()
+                  for node, v_ in L_.get('parts', {}).items()}
     part_bids = {}
+    # Владелец каждой building:part: часть должна строиться ровно один раз. Если её точка попадает
+    # в несколько контуров building (дубли в OSM, напр. «Дом на Катеринославском» внутри контура
+    # «Енігми»), копии в одних плоскостях дают z-fighting — дом «мигает» при перерисовке.
+    # Владелец — контур, покрывающий часть полнее (доля площади части внутри контура), при равной
+    # доле — самый тесный (меньший по площади). Контуры, которые сами не строятся из частей
+    # (дом, ориентир-модель, часть ориентира, контур под моделью), владельцами не бывают.
+    def _covered_by_lm(bpg, oid_):
+        return any(lo != oid_ and bpg.intersection(cg).area > 0.5 * bpg.area for lo, cg in lm_cover.items())
+    _owners, _lost = {}, {}
+    _fp_tree = shapely.STRtree([pg for _, _, pg in bl])
+    for pi_, (pe, ptg, ppg) in enumerate(parts):
+        rp_ = ppg.representative_point()
+        best_, best_key = None, None
+        for bi_ in _fp_tree.query(rp_.buffer(0.6)):
+            be, bt, bpg = bl[int(bi_)]
+            boid = '%s/%d' % (be['type'], be['id'])
+            if boid in part_of or boid in MODEL_LANDMARKS or be['id'] in HOME_WAYS:
+                continue
+            if not (ppg.area < bpg.area * 1.05 and bpg.buffer(0.5).contains(rp_)):
+                continue
+            if _covered_by_lm(bpg, boid) or bpg.intersection(cover).area / max(bpg.area, 1e-6) > 0.4:
+                continue
+            cov_ = ppg.intersection(bpg).area / ppg.area if ppg.area else 0.0
+            _lost.setdefault(int(bi_), []).append(pi_)   # все претенденты — для контура-дубля ниже
+            key = (cov_, -bpg.area)
+            if best_key is None or key > best_key:
+                best_, best_key = int(bi_), key
+        if best_ is not None:
+            _owners[pi_] = best_
+    _parts_of = {}
+    for pi_, bi_ in _owners.items():
+        _parts_of.setdefault(bi_, []).append(pi_)
     for k_, (e, t, pg) in enumerate(bl):
         oid = '%s/%d' % (e['type'], e['id'])
         ov = overrides.get(oid)
@@ -1653,7 +1717,8 @@ def main():
             continue
         if oid in part_of:
             lo, node = part_of[oid]
-            part_bids.setdefault(lo, {})[node] = rec['bid']
+            if part_first[(lo, node)] == oid:
+                part_bids.setdefault(lo, {})[node] = rec['bid']
             pi_ = MODEL_LANDMARKS[lo].get('part_info', {}).get(node, {})
             cs = np.array(list(orient(pg, 1.0).exterior.coords))
             z0 = float(T.h(cs[:, 0], cs[:, 1]).min())
@@ -1688,11 +1753,70 @@ def main():
                         'height_m': L_['height'], 'height_method': 'отдельная модель (оценка автора модели)',
                         'levels': L_.get('levels', 1), 'base_z': round(z0, 2), 'top_z': round(z0 + L_['height'], 2)})
             continue
-        my_parts = [(pe, ptg, ppg) for pe, ptg, ppg in parts
-                    if pg.buffer(0.5).contains(ppg.representative_point()) and ppg.area < pg.area * 1.05]
+        my_parts = [parts[pi_] for pi_ in _parts_of.get(k_, [])]
+        lost_idx = [pi_ for pi_ in _lost.get(k_, []) if _owners.get(pi_) != k_]
+        lost_parts = [parts[pi_] for pi_ in lost_idx]
+        if not my_parts and lost_parts and t.get('building') != 'roof':
+            # все части ушли соседним контурам; если они покрывают почти весь этот контур,
+            # строить его отдельно — тот же дубль (мигание), контур в OSM лишний
+            cov_all = unary_union([ppg for _, _, ppg in lost_parts]).intersection(pg).area / max(pg.area, 1e-6)
+            if cov_all >= 0.75:
+                cs = np.array(list(orient(pg, 1.0).exterior.coords)) if isinstance(pg, Polygon) else \
+                    np.array(list(pg.envelope.exterior.coords))
+                z0 = float(T.h(cs[:, 0], cs[:, 1]).min())
+                hs, lvs = [], []
+                for pi_, (pe, ptg, ppg) in zip(lost_idx, lost_parts):
+                    tt = dict(ptg)
+                    tt.setdefault('building', bl[_owners[pi_]][1].get('building'))
+                    st_ = classify(tt, num(tt.get('building:levels')), ppg.area)
+                    lv_, fh_, H_, minh_, _ = heights(tt, st_, ppg.area)
+                    hs.append((H_ or lv_ * fh_) + minh_)
+                    lvs.append(lv_)
+                rec.update({'style': 'parts', 'parts': len(lost_parts), 'levels': int(max(lvs)),
+                            'height_m': round(max(hs), 1),
+                            'height_method': 'building:part построена от соседнего контура (дубль в OSM), '
+                                             'этот контур отдельно не строится',
+                            'base_z': round(z0, 2), 'top_z': round(z0 + max(hs), 2)})
+                continue
         sp = [s for (xy, s) in shop_pts if pg.contains(Point(xy))]
         ep = [xy for xy in ent_pts if pg.exterior.distance(Point(xy)) < 1.5] if isinstance(pg, Polygon) else []
         fit = None if my_parts else khrushchyovka_fit(t, pg)
+        if not fit and not my_parts and t.get('building') != 'roof':
+            # Контур-объединение: footprint целиком собран из нескольких меньших соседних
+            # зданий (напр. relation/4818259 поверх relation/4818260+4818261+4818287).
+            # Отдельная призма поверх них даёт совпадающие стены — мигание всего комплекса.
+            cov_idx = []
+            for bi_ in _fp_tree.query(pg):
+                if int(bi_) == k_:
+                    continue
+                be, bt, bpg = bl[int(bi_)]
+                boid = '%s/%d' % (be['type'], be['id'])
+                if boid in part_of or boid in MODEL_LANDMARKS or be['id'] in HOME_WAYS:
+                    continue
+                if bpg.area >= pg.area:
+                    continue
+                if _covered_by_lm(bpg, boid) or bpg.intersection(cover).area / max(bpg.area, 1e-6) > 0.4:
+                    continue
+                if bpg.intersection(pg).area > 0.5:
+                    cov_idx.append(int(bi_))
+            if len(cov_idx) >= 2:
+                pieces = [bl[j][2] for j in cov_idx]
+                disjoint = all(pieces[a].intersection(pieces[b]).area <= 1.0
+                               for a in range(len(pieces)) for b in range(a + 1, len(pieces)))
+                cov_all = unary_union(pieces).intersection(pg).area / max(pg.area, 1e-6) if disjoint else 0.0
+                if cov_all >= 0.99:
+                    cs = np.array(list(orient(pg, 1.0).exterior.coords)) if isinstance(pg, Polygon) else \
+                        np.array(list(pg.envelope.exterior.coords))
+                    z0 = float(T.h(cs[:, 0], cs[:, 1]).min())
+                    st_ = classify(t, num(t.get('building:levels')), pg.area)
+                    lv_, fh_, H_, minh_, _ = heights(t, st_, pg.area)
+                    hh = (H_ or lv_ * fh_) + minh_
+                    rec.update({'style': st_, 'levels': int(lv_), 'height_m': round(hh, 1),
+                                'height_method': 'контур — объединение соседних зданий (дубль в OSM), '
+                                                 'отдельно не строится',
+                                'roof': t.get('roof:shape') or 'flat', 'colour_source': 'палитра по типу',
+                                'base_z': round(z0, 2), 'top_z': round(z0 + hh, 2)})
+                    continue
         if fit:
             ux, uy = fit['u']
             cx, cy = fit['c']
@@ -2237,6 +2361,26 @@ def main():
                        'проектная документация), этажность 36 (4 уровня стилобата + 32 этажа башни) — по данным '
                        'пользователя и объявлений; раскладка корпусов в плане, уклоны кровель и детали — оценка по фото',
              'created': '2026-12-30'},
+            {'id': 'menorah', 'file': 'buildings/menorah/menorah.glb',
+             'source': 'модель многофункционального центра «Менора», вул. Шолом-Алейхема, 4, OSM relation/3206479 '
+                       '(семь башен building:part relation/3206480–3206486 и «короны» way/237950927–237950933), с '
+                       'синагогой «Золота Роза» (way/83052069, портик way/1209178619, колонны way/1209178620–23) и '
+                       'пристройками way/83052074, 313806026, 1209178624 (buildings/menorah/build_menorah.py) по фото '
+                       'пользователя; контуры, высоты башен и корон, рельеф — вырезка из карты '
+                       'buildings/menorah/site.json; ритм этажей 3.5 м, состав фасадов, высоты синагоги (OSM 10 м) и '
+                       'восточной пристройки (OSM 8 м), окна невидимых фасадов — оценка по фото (см. '
+                       'buildings/menorah/README.md)',
+             'created': '2026-12-31'},
+            {'id': 'most', 'file': 'buildings/most/most.glb',
+             'source': 'модель комплекса «Мост-Сити», вул. Королеви Єлизавети ІІ, 2: ТРЦ «Мост-Сіті центр» OSM '
+                       'way/1331908773 (12 частей building:part, в т. ч. пирамида way/1319890736, куб way/1319890737, '
+                       'консоль way/1331908777, мостик way/1331733675) и башни way/82817333 и relation/20271340 с '
+                       'ядрами way/1331733673, 1331733674 (buildings/most/build_most.py) по фото пользователя; '
+                       'контуры, этажность частей ТРЦ, точки магазинов (тексты вывесок) и рельеф — вырезка из карты '
+                       'buildings/most/site.json; крыша северной башни ~99 м — SkyscraperPage (не проектная '
+                       'документация); этаж ТРЦ 3.8 м, состав колец и этажей башен (счёт по фото), высота южной '
+                       'башни, расстановка витрин и щитов, тексты щитов — оценка (см. buildings/most/README.md)',
+             'created': '2026-12-31'},
         ],
         'viewer': {'app': 'viewer/index.html', 'library': 'three.js 0.188.0 (MIT), локальная копия viewer/lib',
                    'run': 'python tools/serve.py  ->  http://localhost:8080/viewer/'},
