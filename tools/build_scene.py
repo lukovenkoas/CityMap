@@ -241,6 +241,34 @@ class Terrain:
         self.H = np.where(hard, YARD_Z, H)
         return int((wmax > 0.99).sum())
 
+    def raise_wheel_hill(self, cx, cy):
+        """Холм колеса обозрения парка Глобы (way/1176471503): DEM 30 м сглаживает гребень вдоль западной
+        стороны парка, а по фото пользователя с верхней дорожки колесо стоит заметно выше остального парка,
+        склон к парку крутой. Поверх DEM: гребень +3.4 м вдоль линии через центр колеса (ССЗ—ЮЮВ, вдоль
+        стороны парка) с затуханием по расстоянию и плоская площадка R12—26 м под колесом на отметке
+        центра гребня. Это оценка по фото пользователя, не измерение DEM. Вызывается после level_pads
+        (площадка контура колеса из pads исключена как ориентир) и до flatten_water/сетки рельефа;
+        тот же вызов повторяет buildings/wheel/extract_site.py для вырезки участка."""
+        pad = 320.0
+        i0 = max(0, int((cx - pad - self.x0) // GRID))
+        i1 = min(self.nx, int((cx + pad - self.x0) // GRID) + 1)
+        j0 = max(0, int((cy - pad - self.y0) // GRID))
+        j1 = min(self.ny, int((cy + pad - self.y0) // GRID) + 1)
+        xs = self.x0 + np.arange(i0, i1) * GRID
+        ys = self.y0 + np.arange(j0, j1) * GRID
+        X, Y = np.meshgrid(xs, ys)
+        _rd = (math.sin(math.radians(21.0)), math.cos(math.radians(21.0)))   # азимут гребня вдоль стороны парка
+        ridge = LineString([(cx - 200.0 * _rd[0], cy - 200.0 * _rd[1]), (cx + 200.0 * _rd[0], cy + 200.0 * _rd[1])])
+        d = shapely.distance(ridge, shapely.points(X.ravel(), Y.ravel())).reshape(X.shape)
+        add = 3.4 * np.exp(-(d / 45.0) ** 2)
+        plateau = float(self.h(cx, cy)) + 3.4
+        r = np.hypot(X - cx, Y - cy)
+        w = np.clip((26.0 - r) / 14.0, 0.0, 1.0)
+        w = w * w * (3 - 2 * w)
+        sub = self.H[j0:j1, i0:i1] + add
+        self.H[j0:j1, i0:i1] = sub * (1 - w) + plateau * w
+        return plateau
+
     def flatten_water(self, water):
         """Крупная вода (Дніпро): ровная поверхность на RIVER_DROP ниже береговой отметки. В DSM 30 м и после
         фильтра берег «стекает» в воду на 50–100 м; здесь вода плоская, а склон остаётся на суше."""
@@ -807,6 +835,8 @@ def find_series(bl, skip):
 # строятся, а клик по такому узлу показывает карточку своего здания (первого в списке).
 # cover — контур OSM территории, которую модель занимает целиком: здания, большая часть которых лежит в нём,
 # не строятся (их карточки остаются и указывают на модель), деревья внутри не ставятся.
+# offset [dx, dy] — точка установки модели сдвинута от центра контура; ключ node/... — ориентир по точке
+# (не здание): карточка для него собирается синтетически после цикла зданий, модель ставится в точку.
 MODEL_LANDMARKS = {
     'way/207172085': {
         'file': '../buildings/ozerka/ozerka.glb', 'node': 'Market_Ozerka', 'az': 0.0, 'hide': ['Ground'],
@@ -891,6 +921,26 @@ MODEL_LANDMARKS = {
                 'корона, колонна балконов, крыша ~99 м по открытым источникам). Этаж ТРЦ 3.8 м, состав этажей '
                 'башен, расстановка витрин и щитов, тексты щитов — оценка по фото',
     },
+    'node/2403137493': {
+        'file': '../buildings/wheel/wheel.glb', 'node': 'Wheel_Globy', 'az': 0.0, 'hide': ['Ground'],
+        'height': 29.0, 'levels': 1, 'z': 'centre',
+        'parts': {'Rotunda': 'way/1176471503'},
+        'part_info': {'Rotunda': {'levels': 1, 'height': 5.6}},
+        'note': 'Оглядове колесо (парк ім. Л. Глоби): отдельная модель buildings/wheel по фото пользователя '
+                '(верхняя дорожка на краю парка; второе фото — склон и ротонда). Двойной обод R12.5 м, ось '
+                '16.5 м (верх ~29 м; высота колеса 28 м — из открытых источников), 18 кабинок, две синие '
+                'А-опоры, посадочная платформа; цвета кабинок условны. Плоскость колеса — азимут 111° '
+                '(ось 21°): параллельно длинным фасадам соседних домов; со стороны парка на второй фотографии '
+                'колесо видно почти с ребра — так и должно быть. Стоит по точке node/2403137493 внутри парка '
+                'у его границы, на гребне холма (контур way/1176471503 — не колесо, а круглая ротонда '
+                'в ~18 м к юго-западу внизу склона: отдельный узел Rotunda той же модели, клик по ней '
+                'показывает карточку way/1176471503). Холм: гребень вдоль стороны парка (азимут 21°) и '
+                'площадка под колесом приподняты над DEM на ~3.4 м (Terrain.raise_wheel_hill, оценка по '
+                'фото). Периметр огорожен: проходы только по концам плоскости колеса с грунтовых троп от '
+                'парковых дорожек (картовые дорожки рядом ведут не к колесу); внутри ограждения деревья '
+                'не ставятся, за ним в зелёной зоне — плотный рассеянный лес, коридоры подходов чистые '
+                '(trees в build_scene)',
+    },
 }
 
 
@@ -904,8 +954,6 @@ UNIQUE_TODO = {
                                  'сейчас — простой объём по контуру'},
     'way/32202196': {'name': 'Вокзал Дніпро-Головний',
                      'note': 'здание вокзала со шпилем и башнями; сейчас — по building:part OSM (80 частей)'},
-    'node/2403137493': {'name': 'Оглядове колесо (парк Глоби)',
-                        'note': 'колесо обозрения; в OSM только точка, сейчас не построено'},
     'relation/6428027': {'name': 'Спасо-Преображенський собор',
                          'note': 'собор с куполом и колоннадой; сейчас — по building:part OSM'},
     'way/81127799': {'name': 'Свято-Троїцький собор', 'note': 'собор с куполами; сейчас — по building:part OSM'},
@@ -1434,6 +1482,12 @@ def main():
     print('terrain...')
     T = Terrain(tex_bounds, home_zone)
     print('  площадок под зданиями: %d (точек сетки выровнено: %d)' % (len(pad_polys), T.level_pads(pad_polys)))
+    _wheel_pg = element_polygon(ways[1176471503]) if 1176471503 in ways else None
+    _wheel_node = next((e for e in els if e['type'] == 'node' and e['id'] == 2403137493), None)
+    if _wheel_pg is not None:
+        # центр холма и колеса — точка node в парке у границы, а не контур между домами к западу
+        _wc = Point(to_local(_wheel_node['lat'], _wheel_node['lon'])) if _wheel_node else _wheel_pg.centroid
+        print('  холм колеса обозрения: площадка %.2f м (оценка по фото, raise_wheel_hill)' % T.raise_wheel_hill(_wc.x, _wc.y))
     # Дніпро: крупная вода в области
     river = []
     for e in els:
@@ -1742,9 +1796,15 @@ def main():
         if oid in MODEL_LANDMARKS:
             L_ = MODEL_LANDMARKS[oid]
             c_ = pg.centroid
+            _off = L_.get('offset')   # модель ставится не в центр контура, а со сдвигом (напр. колесо — в точку node)
+            if _off:
+                c_ = Point(c_.x + _off[0], c_.y + _off[1])
             cs = np.array(list(orient(pg, 1.0).exterior.coords))
             hz = T.h(cs[:, 0], cs[:, 1])
-            z0 = float(hz.max() if L_.get('z') == 'max' else hz.min())
+            if L_.get('z') == 'centre':
+                z0 = float(T.h(c_.x, c_.y))
+            else:
+                z0 = float(hz.max() if L_.get('z') == 'max' else hz.min())
             landmarks.append({'file': L_['file'], 'node': L_.get('node'), 'hide': L_.get('hide', []),
                               'pos': [round(c_.x, 2), round(z0, 2), round(-c_.y, 2)],
                               'yaw': round(-math.radians(L_['az']), 4), 'bid': rec['bid'], 'tier': tier,
@@ -1880,6 +1940,29 @@ def main():
         if sp:
             rec['pois'] = sp[:12]
 
+    # ориентиры по точке (node): здания нет — карточка собирается по точке, модель ставится в неё же
+    _nodes = {e['id']: e for e in els if e['type'] == 'node'}
+    for oid_, L_ in MODEL_LANDMARKS.items():
+        if not oid_.startswith('node/') or int(oid_.split('/')[1]) not in _nodes:
+            continue
+        e_ = _nodes[int(oid_.split('/')[1])]
+        x_, y_ = to_local(e_['lat'], e_['lon'])
+        z0_ = float(T.h(x_, y_))
+        dist = float(Point(x_, y_).distance(home))
+        tier = 'near' if dist <= NEAR_M else ('core' if core.contains(Point(x_, y_)) else 'context')
+        fp = [[round(x_ + 13.5 * math.cos(a), 2), round(y_ + 13.5 * math.sin(a), 2)]
+              for a in [2 * math.pi * k / 24 for k in range(25)]]
+        rec = {'bid': len(records), 'id': oid_, 'dist_to_home_m': round(dist), 'tier': tier,
+               'tags': e_.get('tags', {}), 'override': None, 'footprint': fp}
+        records.append(rec)
+        landmarks.append({'file': L_['file'], 'node': L_.get('node'), 'hide': L_.get('hide', []),
+                          'pos': [round(x_, 2), round(z0_, 2), round(-y_, 2)],
+                          'yaw': round(-math.radians(L_['az']), 4), 'bid': rec['bid'], 'tier': tier,
+                          'oid': oid_})
+        rec.update({'style': 'landmark', 'model': L_['file'].replace('../', ''), 'model_fit': L_['note'],
+                    'height_m': L_['height'], 'height_method': 'отдельная модель (оценка автора модели)',
+                    'levels': L_.get('levels', 1), 'base_z': round(z0_, 2), 'top_z': round(z0_ + L_['height'], 2)})
+
     print('  типовых моделей:', len(models), [m['mesh'] for m in models])
     print('  зданий:', len(records), 'по зонам:',
           {k: sum(1 for r in records if r['tier'] == k) for k in ('home', 'near', 'core', 'context')})
@@ -1912,6 +1995,22 @@ def main():
             c = way_coords(e)
             if len(c) > 1:
                 hard.append(LineString(c).buffer(2.5))
+    _wl = next((lm for lm in landmarks if 'wheel' in lm['file']), None)
+    _wc = Point(_wl['pos'][0], -_wl['pos'][2]) if _wl else None
+    if _wc is not None:
+        hard.append(_wc.buffer(18.0))   # внутри ограждения колеса деревьев нет (периметр модели ±17 м по плоскости)
+        # коридоры подходов без деревьев: к двум проходам по концам плоскости колеса (оси модели, азимут 21°/111°)
+        # и видовая поляна перед лицом колеса со стороны парка (t>0), как на фото с верхней дорожки
+        _wa = (math.sin(math.radians(21.0)), math.cos(math.radians(21.0)))
+        _wu = (math.sin(math.radians(111.0)), math.cos(math.radians(111.0)))
+
+        def _wrect(t0, t1, s0, s1):
+            return Polygon([(_wc.x + _wa[0] * t + _wu[0] * s, _wc.y + _wa[1] * t + _wu[1] * s)
+                            for t, s in ((t0, s0), (t1, s0), (t1, s1), (t0, s1))])
+
+        hard.append(_wrect(0.0, 34.0, -11.0, 11.0))
+        hard.append(_wrect(-4.5, 4.5, 16.0, 42.0))
+        hard.append(_wrect(-4.5, 4.5, -42.0, -16.0))
     hard = unary_union(hard + [home_zone])
     shapely.prepare(hard)
 
@@ -1958,6 +2057,11 @@ def main():
     # городские дворы — асфальт/плитка: случайных деревьев нет; редкие деревья только в садах частных домов
     if not gardens.is_empty:
         scatter(gardens.intersection(load), 9.0, 0.35, 2)
+    if _wc is not None:
+        # за ограждением колеса — зелёная зона парка: деревья здесь плотнее обычного паркового рассева
+        _park_pg = next((pg for _, e, t, k, pg in areas if k == 'park' and pg.contains(_wc)), None)
+        if _park_pg is not None:
+            scatter(_park_pg.intersection(_wc.buffer(52.0)).difference(_wc.buffer(18.0)).intersection(load), 7.0, 0.7, 1)
     print('  деревьев:', len(trees), '(из OSM: %d)' % sum(1 for t in trees if t[6] == 0))
     # подсветка крон на земле не рисуем — тени даёт рендер
 
@@ -2380,6 +2484,15 @@ def main():
                        'buildings/most/site.json; крыша северной башни ~99 м — SkyscraperPage (не проектная '
                        'документация); этаж ТРЦ 3.8 м, состав колец и этажей башен (счёт по фото), высота южной '
                        'башни, расстановка витрин и щитов, тексты щитов — оценка (см. buildings/most/README.md)',
+             'created': '2026-12-31'},
+            {'id': 'wheel', 'file': 'buildings/wheel/wheel.glb',
+             'source': 'модель колеса обозрения парка ім. Л. Глоби, ориентир по точке OSM '
+                       'node/2403137493 (buildings/wheel/site.json; ротонда way/1176471503 — узел Rotunda '
+                       'той же модели) (buildings/wheel/build_wheel.py) по двум фото пользователя: двойной '
+                       'обод, 18 кабинок, А-опоры, периметральное ограждение с проходами только по концам '
+                       'плоскости колеса с грунтовых троп парка; контур и рельеф (с холмом raise_wheel_hill) — вырезка из '
+                       'карты buildings/wheel/site.json; высота 28 м — из открытых источников, габариты, '
+                       'фаза кабинок и цвета — оценка по фото (см. buildings/wheel/README.md)',
              'created': '2026-12-31'},
         ],
         'viewer': {'app': 'viewer/index.html', 'library': 'three.js 0.188.0 (MIT), локальная копия viewer/lib',

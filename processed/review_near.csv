@@ -28,13 +28,13 @@ way/91597924;74;12;;yes;3;9.8;osm: building:levels x 3.0 м;flat;res;
 way/89246505;76;Старокозацька вулиця 78-В;;yes;2;6.8;оценка по типу «yes»: 2 эт.;flat;res;
 way/148692027;80;;;yes;3;9.8;оценка по соседним домам той же серии: building:levels x 3.0 м;flat;res;
 way/89596718;81;2;;yes;2;6.9;osm: building:levels x 3.0 м;flat;res;
-way/89596750;81;2;;yes;1;6.8;osm: building:levels x 3.0 м;hipped (предположение);house;
+way/89596750;81;2;;yes;1;6.7;osm: building:levels x 3.0 м;hipped (предположение);house;
 way/148692022;82;;;yes;1;4.5;оценка по типу «yes»: 1 эт.;flat;ind;
 way/89596856;84;;;yes;2;6.9;оценка по типу «yes»: 2 эт.;flat;res;
 way/148692035;85;;;yes;1;4.5;оценка по типу «yes»: 1 эт.;flat;ind;
 way/89246515;86;;;yes;3;9.8;osm: building:levels x 3.0 м;flat;res;
 way/89246539;86;;;yes;2;6.8;оценка по типу «yes»: 2 эт.;flat;res;
-way/89246542;87;Старокозацька вулиця 74-Б;;apartments;4;17.1;osm: building:levels x 3.4 м;hipped (предположение);stalinka;
+way/89246542;87;Старокозацька вулиця 74-Б;;apartments;4;17.0;osm: building:levels x 3.4 м;hipped (предположение);stalinka;
 way/148692017;87;;;yes;1;6.6;оценка по типу «yes»: 1 эт.;hipped (предположение);house;
 way/89596843;89;2;;yes;1;6.8;osm: building:levels x 3.0 м;hipped (предположение);house;
 way/148692013;89;;;yes;1;6.4;оценка по типу «yes»: 1 эт.;hipped (предположение);house;
@@ -45,7 +45,7 @@ way/148692009;92;;;yes;1;6.0;оценка по типу «yes»: 1 эт.;hipped 
 way/89596828;93;вулиця Степана Бандери 17;;yes;2;6.9;osm: building:levels x 3.0 м;flat;res;
 way/89596716;94;;;yes;2;6.8;оценка по типу «yes»: 2 эт.;flat;res;
 way/148692040;95;1;Приозерний;commercial;6;25.8;отдельная модель (оценка автора модели);;landmark;да
-way/89246518;98;Старокозацька вулиця 74;;apartments;3;13.7;osm: building:levels x 3.4 м;hipped (предположение);stalinka;
+way/89246518;98;Старокозацька вулиця 74;;apartments;3;13.6;osm: building:levels x 3.4 м;hipped (предположение);stalinka;
 way/148691989;99;;;retail;2;10.5;отдельная модель (оценка автора модели);;landmark;
 way/148692014;100;;;yes;1;6.8;оценка по типу «yes»: 1 эт.;hipped (предположение);house;
 way/89596821;104;вулиця Володимира Антоновича 6-А;;yes;5;17.0;типовая модель «хрущёвка», 5 эт. (этажность: osm);скатная низкая (модель);khrushchyovka;да
@@ -57,7 +57,7 @@ way/148691987;110;;;yes;2;9.6;osm: building:levels x 3.0 м;hipped (предпо
 way/148691997;110;11;;detached;1;5.9;osm: building:levels x 3.0 м;hipped (предположение);house;
 way/337154915;111;;Шашлик на виніс;yes;1;6.3;оценка по типу «yes»: 1 эт.;hipped (предположение);house;
 way/148691998;113;;;yes;1;6.5;оценка по типу «yes»: 1 эт.;hipped (предположение);house;
-way/89246535;115;Старокозацька вулиця 74в;;apartments;4;17.0;osm: building:levels x 3.4 м;hipped (предположение);stalinka;
+way/89246535;115;Старокозацька вулиця 74в;;apartments;4;17.1;osm: building:levels x 3.4 м;hipped (предположение);stalinka;
 way/148692005;115;;;yes;2;9.8;osm: building:levels x 3.0 м;hipped (предположение);house;
 way/148691983;116;13-А;;detached;1;6.3;osm: building:levels x 3.0 м;hipped (предположение);house;
 way/89246543;118;Старокозацька вулиця 74-А;;apartments;5;15.9;оценка по типу «apartments»: 5 эт.;flat;res;
