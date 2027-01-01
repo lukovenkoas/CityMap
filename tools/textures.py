@@ -15,13 +15,13 @@ S = 256
 
 # style -> ширина шага фасада (пролёта), м
 BAY_W = {'res': 3.0, 'panel': 3.2, 'brick': 2.8, 'house': 4.0, 'office': 2.0, 'ind': 6.0, 'shop': 4.0,
-         'school': 3.4, 'stalinka': 3.2, 'glass': 1.5}
+         'school': 3.4, 'stalinka': 3.2, 'glass': 1.5, 'tower': 3.0}
 # style -> (пролётов, этажей) в одной текстуре: окна в ячейках разные, рисунок повторяется реже,
 # а у каждого здания свой сдвиг (см. build_scene.wall_band)
 CELLS = {'res': (4, 4), 'panel': (4, 4), 'brick': (4, 4), 'house': (2, 2), 'office': (4, 2), 'ind': (2, 1),
-         'shop': (4, 1), 'school': (4, 2), 'stalinka': (4, 3), 'glass': (4, 2)}
+         'shop': (4, 1), 'school': (4, 2), 'stalinka': (4, 3), 'glass': (4, 2), 'tower': (4, 4)}
 FH_TEX = {'res': 3.0, 'panel': 2.8, 'brick': 3.2, 'house': 3.0, 'office': 3.6, 'ind': 4.5, 'school': 3.6,
-          'shop': 4.0, 'stalinka': 3.4, 'glass': 4.2}
+          'shop': 4.0, 'stalinka': 3.4, 'glass': 4.2, 'tower': 2.8}
 
 CURTAINS = [(226, 214, 180), (238, 230, 200), (222, 196, 190), (200, 196, 222), (196, 214, 226), (232, 220, 160),
             (210, 220, 190)]
@@ -158,6 +158,69 @@ def _facade_windows(out_dir, name, rng, base, amp, stains, win_w, win_h, sill_h,
             ax = min(max(cx0 + 2, ax), cx0 + S - int(0.8 * pxu) - 2)
             _ac(d, rng, ax, int(y0 + rng.uniform(0.1, 0.5) * h), pxu)
     img.save(os.path.join(out_dir, 'facade_%s.png' % name))
+
+
+def _facade_tower(out_dir, rng):
+    """tower — советская 10–16-этажка 1970–80-х с облицовкой мелкой плиткой (по фото пользователя,
+    Набережна Перемоги 44/1): в пролёте пара окон (широкое + узкое), каждый 4-й пролёт по длине —
+    вертикальная полоса лоджий. Пилоны между пролётами — геометрия (build_scene.tower_fins)."""
+    nb, nf = CELLS['tower']
+    bay, fh = BAY_W['tower'], FH_TEX['tower']
+    W, H = _sheet(nb, nf)
+    img = _wall(rng, 238, 4, W, H, 7)
+    a = np.array(img, np.float32)
+    pxu, pxv = S / bay, S / fh
+    tw, th = pxu * 0.24, pxv * 0.2          # плитка ~24 x 20 см
+    xs, ys = np.arange(W), np.arange(H)
+    gx = (np.mod(xs, tw) < 1.2).astype(np.float32)
+    gy = (np.mod(ys, th) < 1.2).astype(np.float32)
+    grid = np.maximum(gx[None, :], gy[:, None])
+    tile = rng.normal(0, 3.5, (int(H / th) + 2, int(W / tw) + 2)).astype(np.float32)   # разнотон плиток
+    a += tile[(ys / th).astype(int)][:, (xs / tw).astype(int)][:, :, None]
+    a -= grid[:, :, None] * 14
+    img = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+    d = ImageDraw.Draw(img)
+    for cx0, cy0 in _cells(W, H):
+        col = (cx0 // S) % nb
+        # межэтажный пояс: чуть темнее, тонкая тень
+        d.rectangle([cx0, cy0 + S - 4, cx0 + S, cy0 + S], fill=(214, 212, 206))
+        if col == 2:   # лоджия: проём на весь пролёт, экран ограждения снизу
+            x0, x1 = int(cx0 + 0.22 * pxu), int(cx0 + S - 0.22 * pxu)
+            y0, y1 = int(cy0 + 0.08 * pxv), int(cy0 + S - 0.06 * pxv)
+            ys_ = int(y1 - 1.0 * pxv)           # верх экрана
+            d.rectangle([x0, y0, x1, ys_], fill=(64, 64, 64))
+            d.rectangle([x0, y0, x1, y0 + 10], fill=(40, 40, 40))
+            if rng.random() < 0.55:   # остеклена
+                k = 3
+                for j in range(k):
+                    _window(d, rng, x0 + 4 + j * (x1 - x0 - 8) // k, y0 + 10, x0 + 4 + (j + 1) * (x1 - x0 - 8) // k,
+                            ys_ - 2, kind=rng.choice(['pvc', 'old', 'curt', 'wood']), fw=5, recess=2)
+            else:
+                inner_w = int(rng.integers(int((x1 - x0) * 0.25), int((x1 - x0) * 0.45)))
+                _window(d, rng, x0 + 14, y0 + 22, x0 + 14 + inner_w, ys_ - 2, fw=5, recess=3)
+                _window(d, rng, x1 - 70, y0 + 22, x1 - 14, ys_ - 2, kind='old', fw=5, recess=3)   # дверь
+            scr = int(rng.integers(196, 226))
+            d.rectangle([x0, ys_, x1, y1], fill=(scr, scr - 2, scr - 6))
+            d.rectangle([x0, ys_, x1, ys_ + 4], fill=(150, 150, 148))
+            d.rectangle([x0, y1 - 3, x1, y1], fill=(120, 120, 118))
+            continue
+        # пара окон: широкое + узкое (на части ячеек порядок зеркальный)
+        y1 = int(cy0 + S - 0.82 * pxv)
+        y0 = int(y1 - 1.42 * pxv)
+        ww, wn, gap = 1.3 * pxu, 0.62 * pxu, 0.28 * pxu
+        left = cx0 + (S - ww - wn - gap) / 2
+        if (cx0 // S + cy0 // S) % 2:
+            spans = [(left, left + wn), (left + wn + gap, left + wn + gap + ww)]
+        else:
+            spans = [(left, left + ww), (left + ww + gap, left + ww + gap + wn)]
+        kind = rng.choice(['pvc', 'pvc', 'wood', 'old', 'curt', 'blind', 'lit'])
+        for xa, xb in spans:
+            _window(d, rng, int(xa), y0, int(xb), y1, kind=kind if rng.random() < 0.7 else None, recess=5)
+        _sill(d, int(spans[0][0]), int(spans[1][1]), y1, col=(196, 196, 194))
+        if rng.random() < 0.12:
+            _ac(d, rng, int(spans[1][1]) + 6 if spans[1][1] + pxu * 0.8 < cx0 + S else int(spans[0][0]) - int(0.85 * pxu),
+                int(y0 + 0.3 * (y1 - y0)), pxu)
+    img.save(os.path.join(out_dir, 'facade_tower.png'))
 
 
 def make_all(out_dir):
@@ -347,6 +410,8 @@ def make_all(out_dir):
     a += (np.sin(np.arange(S) / S * 2 * np.pi * 16) * 10)[None, :]
     img = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.7))
     img.convert('RGB').save(os.path.join(out_dir, 'roof_pitched.png'))
+
+    _facade_tower(out_dir, np.random.default_rng(11))   # свой генератор: не сдвигает рисунок прочих текстур
 
 
 if __name__ == '__main__':

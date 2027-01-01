@@ -36276,6 +36276,9 @@
   "facade_stalinka": {
    "map": "textures/facade_stalinka.png"
   },
+  "facade_tower": {
+   "map": "textures/facade_tower.png"
+  },
   "facade_glass": {
    "map": "textures/facade_glass.png",
    "roughness": 0.12,
@@ -65921,7 +65924,7 @@
    "kind": "poi",
    "pos": [
     2629.8,
-    58.8,
+    59.3,
     880.3
    ]
   },
@@ -67091,7 +67094,7 @@
    "kind": "poi",
    "pos": [
     2960.8,
-    80.2,
+    80.7,
     1134.3
    ]
   },
@@ -67145,7 +67148,7 @@
    "kind": "poi",
    "pos": [
     2624.8,
-    92.6,
+    93.1,
     2318.8
    ]
   },

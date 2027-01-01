@@ -527,6 +527,7 @@ function showInfo(b, isHome = false) {
     rows.push(['Высота', `${fmt(b.height_m)} м <span class="${est ? 'est' : 'muted'}">(${esc(b.height_method || '')})</span>`]);
     if (b.roof) rows.push(['Крыша', `<span class="${/предполож/.test(b.roof) ? 'est' : ''}">${esc(b.roof)}</span>`]);
     if (b.style) rows.push(['Фасад', esc(b.style) + ' · цвет: ' + esc(b.colour_source || '')]);
+    if (b.style_note) rows.push(['Облик', esc(b.style_note)]);
     if (b.pois) rows.push(['Внутри', esc(b.pois.join(', '))]);
   }
   if (b.unique_todo) rows.push(['На доработку', `<span class="est">${esc(b.unique_todo)}</span>`]);

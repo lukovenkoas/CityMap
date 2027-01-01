@@ -1,5 +1,5 @@
 {
- "_comment": "Ручные правки зданий поверх OSM. Ключ — OSM id (как в processed/review_near.csv). Значения — теги OSM (building:levels, height, roof:shape, roof:colour, building:colour, min_height ...) и/или style: res | brick | panel | stalinka | house | office | school | ind | shop | glass; model: khrushchyovka (поставить типовую модель) | none (запретить автоподбор); front: flip (развернуть подъезды на другую сторону). Поле note — свободный комментарий. После правки: python tools/build_scene.py",
+ "_comment": "Ручные правки зданий поверх OSM. Ключ — OSM id (как в processed/review_near.csv). Значения — теги OSM (building:levels, height, roof:shape, roof:colour, building:colour, min_height ...) и/или style: res | brick | panel | stalinka | house | office | school | ind | shop | glass | tower (советская многоэтажка с пилонами и лоджиями); model: khrushchyovka (поставить типовую модель) | none (запретить автоподбор); front: flip (развернуть подъезды на другую сторону). Поле note — свободный комментарий. После правки: python tools/build_scene.py",
  "_example_way/89596717": {
   "building:levels": 3,
   "building:colour": "#e6d3b3",

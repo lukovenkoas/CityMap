@@ -675,7 +675,7 @@ def pitch_color(t):
 
 
 STYLE_FH = {'res': 3.0, 'panel': 2.8, 'brick': 3.2, 'house': 3.0, 'office': 3.6, 'ind': 4.5, 'school': 3.6,
-            'shop': 4.0, 'stalinka': 3.4, 'glass': 4.2}
+            'shop': 4.0, 'stalinka': 3.4, 'glass': 4.2, 'tower': 2.8}
 PAL = {
     'res': ['#e8dcc4', '#efe6d2', '#d9c9a8', '#e6d3b3', '#f0e8d8', '#d8d0c0', '#e9d8b0', '#cfc2ac', '#e4ddd0'],
     'panel': ['#d8d8d2', '#cfd2d0', '#e2e0d8', '#c9ccc8', '#dcd6c8'],
@@ -686,12 +686,37 @@ PAL = {
     'school': ['#e9d6a8', '#f0e2c2', '#e8dcc8'],
     'stalinka': ['#e8d3a0', '#efe0b8', '#e6c9a8', '#dcd2bc', '#f0e6cc', '#e3c48f', '#d9b99a'],
     'glass': ['#f4f4f2'],
+    'tower': ['#d2c9b6', '#cbc4b4', '#d6cdb9', '#c5beaf', '#cfc8ba', '#cdbfa6'],
 }
 ROOF_FLAT = ['#7f807c', '#8a8a86', '#75766f', '#92918b']
 ROOF_PITCH = ['#7d4a3a', '#8a8f94', '#5f6a72', '#9a5a45', '#6e6e6e', '#4f6b5a', '#8b3f2f']
 SHOP_KEYS = ('shop', 'amenity', 'office', 'craft')
 SHOP_AMENITY = {'cafe', 'restaurant', 'fast_food', 'pharmacy', 'bank', 'bar', 'pub', 'post_office', 'dentist',
                 'clinic', 'doctors', 'veterinary', 'atm', 'bureau_de_change', 'ice_cream', 'beauty'}
+
+
+# Советская многоэтажка 1970–80-х (10–16 эт.) с облицовкой плиткой, пилонами и полосами лоджий — по фото
+# пользователя (Набережна Перемоги 44/1 и соседние секции). Стиль ставится по признакам, это оценка:
+# жилой дом/общежитие 10–16 эт., без start_date >= 1992, без building:colour / building:material,
+# без названия (названные дома — обычно новые ЖК; «Гуртожиток ...» допускается).
+# Ручная правка: style = tower (принудительно) или другой стиль.
+TOWER_LEVELS = (10, 16)
+
+
+def soviet_tower(t, levels):
+    if t.get('building') not in ('apartments', 'residential', 'dormitory') or t.get('building:part'):
+        return False
+    if not (TOWER_LEVELS[0] <= levels <= TOWER_LEVELS[1]):
+        return False
+    sd = num((t.get('start_date') or '')[:4])
+    if sd and sd >= 1992:
+        return False
+    if t.get('building:colour') or t.get('building:material') or t.get('building:cladding'):
+        return False
+    nm = t.get('name', '')
+    if nm and 'уртожит' not in nm:
+        return False
+    return True
 
 
 def classify(t, levels, area):
@@ -703,6 +728,8 @@ def classify(t, levels, area):
             return 'res'
         if levels >= 17:
             return 'res'
+        if soviet_tower(t, levels):
+            return 'tower'
         if levels >= 9:
             return 'panel'
         if levels >= 5:
@@ -1185,6 +1212,31 @@ class Builder:
                             self.wall_band(M, A, B, z, zt, 'wall_plain', c_open, bid)
                             self.wall_band(M, B, A, z, zt, 'wall_plain', mul(c_open, 0.85), bid, offset=0.08)
 
+    def tower_fins(self, M, rec, poly, z0, wall_top, wall, bid):
+        """Пилоны «советской многоэтажки»: вертикальные рёбра по границам пролётов фасада (совпадают с сеткой
+        текстуры facade_tower) на всю высоту и выше парапета — гребёнка по верху, как на фото. Углы контура
+        и стыки с соседними секциями (глухие стены) без рёбер."""
+        bay = textures.BAY_W['tower']
+        w, dep, over = 0.34, 0.42, 0.75
+        c_fin, c_top = lin(mul(wall, 1.02)), lin(mul(wall, 0.9))
+        ring = list(orient(poly, 1.0).exterior.coords)
+        for i in range(len(ring) - 1):
+            a, b = ring[i], ring[i + 1]
+            L = math.dist(a, b)
+            nb = max(1, round(L / bay))
+            if nb < 2:
+                continue
+            ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+            nx, ny = uy, -ux
+            mx, my = (a[0] + b[0]) / 2 + nx * 4, (a[1] + b[1]) / 2 + ny * 4
+            if self.blocked(mx, my, rec['bid']):
+                continue
+            ax = math.atan2(uy, ux)
+            for k in range(1, nb):
+                s = k * L / nb
+                px, py = a[0] + ux * s + nx * dep / 2, a[1] + uy * s + ny * dep / 2
+                self.box(M, px, py, ax, w, dep, z0, wall_top + over, 'wall_plain', c_fin, bid, 'wall_plain', c_top)
+
     def hexa(self, M, c, mat, col, bid):
         """Выпуклый шестигранник: c — 8 точек (x, y, z): 0-3 низ, 4-7 верх в том же порядке."""
         c = [np.asarray(p, float) for p in c]
@@ -1336,6 +1388,8 @@ class Builder:
                 rh = min(short * 0.4, 3.5)
         rh = rh or 0.0
         parapet = 0.6 if (roof_shape == 'flat' and lv >= 2 and style != 'house') else 0.0
+        if style == 'tower' and roof_shape == 'flat':
+            parapet = 1.1
 
         base = zg - (0.25 if style != 'ind' else 0.05)
         if H:
@@ -1402,6 +1456,8 @@ class Builder:
         # балконы и лоджии
         if tier in ('near', 'core') and style in ('res', 'panel', 'brick', 'stalinka') and 3 <= lv <= 25 and not minh:
             self.balconies(M, rec, poly, style, int(lv), fl0, fh_eff, wall, bid)
+        if style == 'tower' and not minh:
+            self.tower_fins(M, rec, poly, z_start, wall_top, wall, bid)
 
         # крыша
         roof_kind = roof_shape
@@ -1431,7 +1487,8 @@ class Builder:
                 self.flat(M, poly, wall_top, 'roof_flat', Lr, bid)
                 roof_poly, roof_z = poly, wall_top
             # машинные помещения лифтов / выходы на крышу
-            if tier in ('near', 'core') and lv >= 9 and style in ('panel', 'res', 'brick') and isinstance(mrr, Polygon):
+            if (tier in ('near', 'core') or style == 'tower') and lv >= 9 and style in ('panel', 'res', 'brick', 'tower') \
+                    and isinstance(mrr, Polygon):
                 c = list(mrr.exterior.coords)[:4]
                 e0, e1 = math.dist(c[0], c[1]), math.dist(c[1], c[2])
                 if e0 < e1:
@@ -1481,6 +1538,8 @@ class Builder:
             'tier': tier, 'style': style, 'levels': int(lv), 'height_m': round(top - base, 1),
             'height_method': method, 'roof': roof_kind + (' (предположение)' if roof_assumed else ''),
             'colour_source': col_src, 'ground_floor_shops': bool(has_shop),
+            **({'style_note': 'советская многоэтажка 1970–80-х — оценка по этажности и типу здания '
+                              '(образец — фото Набережна Перемоги 44/1)'} if style == 'tower' and '_style' not in t else {}),
             'base_z': round(z_start, 2), 'top_z': round(top, 2),
         })
         return rec
@@ -2464,6 +2523,7 @@ def main():
             'facade_school': {'map': 'textures/facade_school.png'}, 'facade_ind': {'map': 'textures/facade_ind.png'},
             'facade_shop': {'map': 'textures/facade_shop.png', 'roughness': 0.6},
             'facade_stalinka': {'map': 'textures/facade_stalinka.png'},
+            'facade_tower': {'map': 'textures/facade_tower.png'},
             'facade_glass': {'map': 'textures/facade_glass.png', 'roughness': 0.12, 'metalness': 0.5},
             'balcony_glz': {'map': 'textures/balcony_glz.png', 'roughness': 0.5},
             'wall_plain': {'map': 'textures/wall_plain.png'}, 'roof_flat': {'map': 'textures/roof_flat.png'},
