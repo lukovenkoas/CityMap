@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Пожарная часть — просмотр firestation.glb</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; font: 13px system-ui, sans-serif; }
+  #ui { position: absolute; top: 8px; left: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+  #ui button { padding: 5px 9px; border: 1px solid #889; background: #fffd; border-radius: 4px; cursor: pointer; }
+  #ui label { background: #fffd; padding: 5px 8px; border-radius: 4px; }
+</style>
+<!-- открывать через сервер проекта: python tools/serve.py -> http://localhost:8080/buildings/firestation/viewer.html -->
+<script type="importmap">
+{ "imports": { "three": "../../viewer/lib/three.module.js", "three/addons/": "../../viewer/lib/addons/" } }
+</script>
+</head>
+<body>
+<div id="ui">
+  <button data-v="p3">С дрона, с востока (фото 3)</button>
+  <button data-v="p1">С северо-востока (фото 1)</button>
+  <button data-v="p2">С юго-востока (фото 2)</button>
+  <button data-v="p4">Корпус 69, вход (фото 4)</button>
+  <button data-v="p5">Корпус 69, Старокозацька (фото 5)</button>
+  <button data-v="back">С запада (двор)</button>
+  <button data-v="top">Сверху</button>
+  <label><input type="checkbox" id="ground" checked> рельеф</label>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9cc4e8);
+{ // окружение для отражений стекла — градиентное небо, как в основном просмотрщике карты
+  const env = new THREE.Scene();
+  env.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    uniforms: { top: { value: new THREE.Color('#4f86c6') }, hor: { value: new THREE.Color('#cfe0ef') }, gnd: { value: new THREE.Color('#7a7466') } },
+    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader: 'uniform vec3 top; uniform vec3 hor; uniform vec3 gnd; varying vec3 vP; void main(){ vec3 c = vP.y > 0.0 ? mix(hor, top, pow(vP.y,0.55)) : mix(hor, gnd, min(1.0, -vP.y*6.0)); gl_FragColor = vec4(c,1.0); }',
+  })));
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(env, 0.02).texture;
+  scene.environmentIntensity = 0.55;
+}
+scene.add(new THREE.HemisphereLight(0xdfefff, 0x6d6650, 0.9));
+const sun = new THREE.DirectionalLight(0xffffff, 2.4);
+sun.position.set(110, 120, 40);
+sun.castShadow = true;
+Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, far: 500 });
+sun.shadow.bias = -0.0004;
+sun.shadow.mapSize.set(4096, 4096);
+scene.add(sun);
+
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.5, 3000);
+const controls = new OrbitControls(camera, renderer.domElement);
+
+// точки в осях генератора (x восток, y север, z вверх) -> three (x, z, -y)
+const P = (x, y, z) => new THREE.Vector3(x, z, -y);
+const views = {
+  p3:   [P(53.7, -18.3, 38.0), P(-5.0, 1.6, 4.0)],
+  p1:   [P(33.3, 30.5, 2.4),   P(8.3, -2.9, 7.0)],
+  p2:   [P(7.9, -50.8, 2.4),   P(0.8, -12.5, 6.0)],
+  p4:   [P(4.2, 47.5, 2.4),    P(-24.6, 40.4, 5.0)],
+  p5:   [P(-33.6, 66.7, 2.2),  P(-39.1, 50.6, 4.5)],
+  back: [P(-95.8, 32.8, 30.0), P(-18.4, 11.9, 3.0)],
+  top:  [P(-26.9, 17.9, 170.0), P(-26.9, 17.9, 0.0)],
+};
+function setView(k) { camera.position.copy(views[k][0]); controls.target.copy(views[k][1]); controls.update(); }
+document.querySelectorAll('#ui button').forEach(b => b.onclick = () => setView(b.dataset.v));
+
+let ground;
+new GLTFLoader().load('firestation.glb', g => {
+  g.scene.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; if (o.name === 'Ground') ground = o; });
+  scene.add(g.scene);
+  window.__loaded = true;
+});
+document.getElementById('ground').onchange = e => { if (ground) ground.visible = e.target.checked; };
+
+setView(new URLSearchParams(location.search).get('v') || 'p3');
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>
