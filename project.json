@@ -15,18 +15,19 @@
   "load_area": "boundary/load_area.geojson",
   "builder": "tools/build_boundary.py",
   "sketch": "boundary/sketch_ext3.geojson (набросок пользователя 2026-12-30, привязан по 4 точкам; ориентир, граница проведена по улицам и воде)",
-  "previous": "boundary/load_area_v2.geojson (область до расширения 2026-12-30)"
+  "sketch_ext4": "boundary/sketch_ext4.geojson (линия пользователя на карте Google 2027-01-01 — юго-восточный угол до вул. Набережна Перемоги, 56-А и аквапарку Happy Day; привязана по метке адреса и прежнему краю, ~50 м; ориентир, край по улицам и воде)",
+  "previous": "boundary/load_area_v2.geojson (область до расширения 2026-12-30), boundary/load_area_v3.geojson (до расширения 2027-01-01)"
  },
  "datasets": [
   {
    "id": "osm",
    "file": "source/osm/raw_bbox.json",
    "source": "OpenStreetMap via Overpass API",
-   "osm_base_timestamp": "2026-12-30T10:30:36Z",
-   "downloaded": "2026-12-30",
+   "osm_base_timestamp": "2027-01-01T13:33:35Z",
+   "downloaded": "2027-01-01",
    "license": "ODbL 1.0",
    "attribution": "© участники OpenStreetMap",
-   "importer": "tools/fetch_osm.py (bbox 48.436,34.995 — 48.497,35.095; прежняя выгрузка сохраняется как raw_bbox_<дата>.json)"
+   "importer": "tools/fetch_osm.py (bbox 48.424,34.995 — 48.497,35.095; прежняя выгрузка сохраняется как raw_bbox_<дата>.json)"
   },
   {
    "id": "dem",

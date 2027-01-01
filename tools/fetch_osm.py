@@ -20,8 +20,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import path  # noqa: E402
 
 # центр Днепра на правом берегу: от вокзала Дніпро-Головний до Монастирського острова, от набережной до
-# Довгої балки (с запасом; сама область сцены — boundary/load_area.geojson)
-BBOX = (48.436, 34.995, 48.497, 35.095)
+# Довгої балки и на юг вдоль Набережної Перемоги до аквапарку Happy Day (с запасом; сама область сцены —
+# boundary/load_area.geojson)
+BBOX = (48.424, 34.995, 48.497, 35.095)
 URLS = ('https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter')
 
 

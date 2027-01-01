@@ -24,6 +24,12 @@
     (улица с тротуаром целиком в сцене, дома не обрезаны). По Дніпру край — полоса воды EXT3_WATER_M от берега.
     Очень большие грани (промзоны, балки, набережная) обрезаются по скетчу.
 
+Расширение 4 (2027-01-01, по линии пользователя boundary/sketch_ext4.geojson) — юго-восточный угол:
+    от прежнего края у Севастопольського парку на юг до вул. Набережна Перемоги, 56-А (Varus) с соседними домами
+    и аквапарку Happy Day через дорогу, по воде — по протоке до вершины длинного острова «Т». Прежняя область
+    зафиксирована файлом boundary/load_area_v3.geojson. Острова не обрезаются «карманами»: целиком внутри — суша,
+    пересечённые краем — на карте вода (решает build_scene.river_islands).
+
 Результат:
     boundary/area.geojson      — исходный полигон (ядро участка)
     boundary/load_area.geojson — фактическая область сцены (ядро + буфер контекста)
@@ -64,9 +70,27 @@ EXT3_MAJOR = ('motorway', 'trunk', 'primary', 'secondary', 'tertiary')
 EXT3_DEV_M = 170.0
 EXT3_CORRIDOR_M = 350.0    # дальше от линии скетча край не уходит
 EXT3_TURN_M = 260.0        # штраф за поворот на 90° (меньше поворотов — ровнее край, без «лесенки» кварталов)
-EXT3_CLASS = {'major': 0.75, 'rail': 0.85, 'minor': 1.0, 'gap': 1.4}
+EXT3_CLASS = {'major': 0.75, 'rail': 0.85, 'minor': 1.0, 'service': 1.2, 'gap': 1.4}
 EXT3_OPEN_M = 450.0        # перемычка через парк/балку между перекрёстками, не длиннее
 EXT3_GAP_M = 600.0         # длина перемычки через разрыв сети (Довга балка ~500 м), не больше
+
+# расширение 4 (2027-01-01, по эскизу пользователя boundary/sketch_ext4.geojson) — юго-восточный угол до
+# вул. Набережна Перемоги, 56-А и аквапарку Happy Day (relation/5967956). Эскиз — ориентир: линия нарисована
+# на карте Google и привязана по метке адреса 56-А и прежнему краю у Севастопольського парку (точность ~50 м).
+EXT4_SKETCH = 'sketch_ext4.geojson'
+# край по воде (м, оси сцены): от конца маршрута на суше (EXT4_DRY_END, южнее аквапарку и построек в северном углу
+# парку) к берегу, затем по линии эскиза
+# по протоке восточнее коси у берега и узкого острова у яхт-клубу
+# (оба внутри целиком); в конце — через вершину длинного острова «Т» к прежнему краю, чтобы не было выреза
+# вокруг неё (эта вершина на карте — вода); дальше юг длинных островов снаружи целиком
+EXT4_DRY_END = (3585.0, -3790.0)
+EXT4_WATER = [(3650.0, -3792.0), (3770.0, -3640.0), (3844.0, -3467.0), (3953.0, -3269.0), (4063.0, -3092.0), (4194.0, -2937.0),
+              (4330.0, -2800.0), (4450.0, -2722.0), (4545.0, -2682.0), (4615.0, -2620.0), (4648.0, -2545.0),
+              (4660.0, -2470.0)]   # последние точки — по касательной к прежнему восточному краю, без излома
+# замыкание добавки — точки внутри прежней области (от конца линии по воде обратно к началу маршрута)
+EXT4_CLOSE = [(4620.0, -2420.0), (4150.0, -2250.0), (3600.0, -2300.0), (3000.0, -2350.0)]
+EXT4_JOIN_M = 250.0        # стык с прежним краем на суше: край сходит с него косо на таком протяжении
+EXT4_LOCAL_M = 300.0       # сглаживание края (замыкание EXT3_CLOSE_M) — только в этой полосе вокруг добавки
 
 
 def _route(pieces, start, end, cost_of):
@@ -126,6 +150,10 @@ def _route(pieces, start, end, cost_of):
                 heapq.heappush(heap, (nc, nst))
     if goal is None:
         print('  достигнуто состояний:', len(dist))
+        if os.environ.get('ROUTE_DEBUG'):
+            json.dump({'reach': [list(pieces[k][0].coords) for k, _ in dist],
+                       'all': [[list(ls.coords), cl, bool(base[i] < 1e17)] for i, (ls, cl) in enumerate(pieces)]},
+                      open(os.environ['ROUTE_DEBUG'], 'w'))
         raise SystemExit('ext3: маршрут края не найден')
     seq = [goal]
     while seq[-1] in prev:
@@ -137,13 +165,9 @@ def _route(pieces, start, end, cost_of):
     return LineString(coords)
 
 
-def ext3_polygon(d, element_polygon, keep):
-    """Область по скетчу. Край на суше — непрерывный маршрут по улицам (и магистральным путям) вдоль линии
-    скетча; со стороны Дніпра — полоса воды EXT3_WATER_M от берега, не дальше середины пролива до островов.
-    keep — прежняя область: маршрут её не пересекает. -> (land, water, sketch)"""
-    g = json.load(open(path('boundary', EXT3_SKETCH), encoding='utf-8'))['features'][0]['geometry']['coordinates'][0]
-    sketch = Polygon([to_local(la, lo) for lo, la in g]).buffer(0)
-    win = sketch.buffer(900)
+def _gather(d, element_polygon, win, service=False):
+    """Крупная вода (Дніпро, с дырами-островами) и сеть улиц/путей в окне win -> (water, [(LineString, класс)]).
+    service — брать и служебные проезды (без парковочных и подъездных к домам)."""
     water, lines = [], []
     for e in d['elements']:
         t = e.get('tags', {})
@@ -161,6 +185,9 @@ def ext3_polygon(d, element_polygon, keep):
             cl = 'major' if hw.split('_')[0] in EXT3_MAJOR else 'minor'
         elif rw == 'rail' and 'service' not in t and 'tunnel' not in t:
             cl = 'rail'
+        elif service and hw == 'service' and t.get('service') not in ('parking_aisle', 'driveway', 'drive-through') \
+                and t.get('area') != 'yes' and 'tunnel' not in t:
+            cl = 'service'
         else:
             continue
         ls = LineString([P(p) for p in e['geometry'] if p])
@@ -168,13 +195,12 @@ def ext3_polygon(d, element_polygon, keep):
             lines.append((ls, cl))
     water = unary_union(water).intersection(win)
     shapely.prepare(water)
-    # линия скетча по суше: часть кольца от СЗ до ЮВ выхода к воде
-    ring = sketch.exterior
-    wet = [ring.project(p) for p in getattr(ring.intersection(water.boundary), 'geoms', [])]
-    cut = ring.difference(water)
-    dry = max((x for x in getattr(cut, 'geoms', [cut]) if x.geom_type == 'LineString'), key=lambda x: x.length)
-    if dry.geom_type != 'LineString':
-        dry = linemerge(dry)
+    return water, lines
+
+
+def _edge_route(d, element_polygon, lines, water, win, dry, keep):
+    """Край области на суше: непрерывный маршрут по улицам (и магистральным путям) вдоль линии dry, от её
+    начала до конца; прежнюю область keep (с запасом 40 м) и воду не пересекает."""
     start, end = np.array(dry.coords[0]), np.array(dry.coords[-1])
     # узлы сети: все линии разрезаются в пересечениях
     noded = unary_union([ls for ls, _ in lines])
@@ -186,7 +212,7 @@ def ext3_polygon(d, element_polygon, keep):
         mid = pc.interpolate(0.5, normalized=True)
         cand = tree.query(mid.buffer(0.05))
         cls = [lines[int(k)][1] for k in cand if lines[int(k)][0].distance(mid) < 0.05]
-        cl = 'major' if 'major' in cls else ('minor' if 'minor' in cls else 'rail')
+        cl = next(c for c in ('major', 'minor', 'service', 'rail') if c in cls)
         # длинный кусок улицы режется на отрезки ~40 м: в коридор вдоль скетча может войти и часть улицы
         n = max(1, int(math.ceil(pc.length / 40.0)))
         for k in range(n):
@@ -268,7 +294,24 @@ def ext3_polygon(d, element_polygon, keep):
             pieces.append((ls, 'gap'))
             n_open += 1
     print('  перемычек через разрывы сети: %d, через открытые места: %d' % (n_gap, n_open))
-    route = _route(pieces, start, end, cost_of)
+    return _route(pieces, start, end, cost_of)
+
+
+def ext3_polygon(d, element_polygon, keep):
+    """Область по скетчу. Край на суше — непрерывный маршрут по улицам (и магистральным путям) вдоль линии
+    скетча; со стороны Дніпра — полоса воды EXT3_WATER_M от берега, не дальше середины пролива до островов.
+    keep — прежняя область: маршрут её не пересекает. -> (land, water, sketch)"""
+    g = json.load(open(path('boundary', EXT3_SKETCH), encoding='utf-8'))['features'][0]['geometry']['coordinates'][0]
+    sketch = Polygon([to_local(la, lo) for lo, la in g]).buffer(0)
+    win = sketch.buffer(900)
+    water, lines = _gather(d, element_polygon, win)
+    # линия скетча по суше: часть кольца от СЗ до ЮВ выхода к воде
+    ring = sketch.exterior
+    cut = ring.difference(water)
+    dry = max((x for x in getattr(cut, 'geoms', [cut]) if x.geom_type == 'LineString'), key=lambda x: x.length)
+    if dry.geom_type != 'LineString':
+        dry = linemerge(dry)
+    route = _edge_route(d, element_polygon, lines, water, win, dry, keep)
     # маршрут продлевается от концов в воду и делит окно на две части; берётся та, где дом
     c = list(route.coords)
 
@@ -305,6 +348,57 @@ def ext3_polygon(d, element_polygon, keep):
     print('ext3: маршрут края %.1f км, суша %.2f км2, вода %.2f км2, островов рядом: %d' % (
         route.length / 1000, land.area / 1e6, wat.area / 1e6, len(islands)))
     return land, wat, sketch, route, unary_union(islands) if islands else Polygon()
+
+
+def _chaikin(coords, n=3):
+    """Сглаживание ломаной (концы на месте)."""
+    c = [tuple(p) for p in coords]
+    for _ in range(n):
+        out = [c[0]]
+        for a, b in zip(c[:-1], c[1:]):
+            out += [(0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]),
+                    (0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1])]
+        c = out + [c[-1]]
+    return c
+
+
+def ext4_polygon(d, element_polygon, keep):
+    """Расширение 4: юго-восточный угол по линии пользователя (boundary/sketch_ext4.geojson). На суше край —
+    маршрут по улицам вдоль линии (как в расширении 3), по воде — плавная линия EXT4_WATER по протоке между
+    берегом и длинными островами; острова, которые она пересекла бы, на карте — вода (см. build_scene).
+    keep — прежняя область. -> (полигон добавки, маршрут края)"""
+    g = json.load(open(path('boundary', EXT4_SKETCH), encoding='utf-8'))['features'][0]['geometry']['coordinates']
+    line = LineString([to_local(la, lo) for lo, la in g])
+    win = line.buffer(900)
+    # между Мандриківською и Набережною Перемоги у 56-А улиц нет, только служебные проезды
+    water, lines = _gather(d, element_polygon, win, service=True)
+    filled = unary_union([Polygon(q.exterior) for q in getattr(water, 'geoms', [water]) if q.geom_type == 'Polygon'])
+    # линия по суше: от начала до выхода к воде
+    hit = line.intersection(filled.boundary)
+    s_in = min(line.project(p) for p in getattr(hit, 'geoms', [hit]))
+    # начало — на прежнем краю (эскиз начинается от него, привязка ~100 м), конец — у берега южнее аквапарку
+    # и построек в углу парку (EXT4_DRY_END), а не у самого аквапарку, как на эскизе
+    start0 = shapely.ops.nearest_points(keep.exterior, Point(line.coords[0]))[0]
+    dry = LineString([start0.coords[0]] + list(substring(line, 0.0, s_in).coords)[:-1] + [EXT4_DRY_END])
+    route = _edge_route(d, element_polygon, lines, water, win, dry, keep)
+    # замыкание: от начала маршрута — косо назад к прежнему краю (точка в EXT4_JOIN_M вдоль него от ближайшей,
+    # 30 м внутрь), а не по перпендикуляру: иначе на стыке двух параллельных улиц край идёт ступенькой
+    ring_in = keep.buffer(-30.0).exterior
+    s0 = ring_in.project(Point(route.coords[0]))
+    far = route.interpolate(0.5, normalized=True)
+    p_in = max((ring_in.interpolate((s0 + k * EXT4_JOIN_M) % ring_in.length) for k in (-1, 1)),
+               key=lambda q: q.distance(far)).coords[0]
+    close = EXT4_CLOSE + [p_in]
+    for p in close:
+        if not keep.contains(Point(p)):
+            raise SystemExit('ext4: точка замыкания %s вне прежней области' % (p,))
+    wet = _chaikin([route.coords[-1]] + EXT4_WATER)
+    add = Polygon(list(route.coords) + wet[1:] + close).buffer(0)
+    add = max(getattr(add, 'geoms', [add]), key=lambda x: x.area)
+    print('ext4: маршрут края %.1f км, добавка %.2f км2 (суша %.2f, вода %.2f)' % (
+        route.length / 1000, add.difference(keep).area / 1e6, add.difference(keep).difference(filled).area / 1e6,
+        add.difference(keep).intersection(filled).area / 1e6))
+    return add, route
 
 
 def _extend(ls, d=6000.0, tail=150.0):
@@ -375,21 +469,38 @@ def main():
     ext = Polygon(ext_ring).buffer(0).buffer(FRONTAGE_M, join_style='round')
     # Область расширения 2 зафиксирована файлом boundary/load_area_v2.geojson (сцена до 2026-12-30): пересчёт
     # по свежему OSM сдвигает её углы (линии улиц продлеваются на 6 км). Без файла — пересчёт, как раньше.
+    def read_area(fn):
+        g = json.load(open(fn, encoding='utf-8'))['features'][0]['geometry']['coordinates'][0]
+        return Polygon([to_local(la, lo) for lo, la in g])
+    # Так же область расширения 3 зафиксирована файлом boundary/load_area_v3.geojson (сцена до 2027-01-01):
+    # свежая выгрузка OSM не сдвигает её край. Без файла — пересчёт расширения 3 по скетчу.
     v2 = path('boundary', 'load_area_v2.geojson')
-    if os.path.exists(v2):
-        g = json.load(open(v2, encoding='utf-8'))['features'][0]['geometry']['coordinates'][0]
-        load = Polygon([to_local(la, lo) for lo, la in g])
+    v3 = path('boundary', 'load_area_v3.geojson')
+    if os.path.exists(v3):
+        load = read_area(v3)
     else:
-        load = core.buffer(CONTEXT_BUFFER_M, join_style='round', quad_segs=8).union(ext)
-        load = load.union(ext2_polygon(d).buffer(EXT2_FRONTAGE_M, join_style='mitre'))
-    land3, water3, sketch, route, islands = ext3_polygon(d, element_polygon, load)
-    load = load.union(land3).union(water3)
-    # без «карманов»: вогнутости уже 2 x EXT3_CLOSE_M заполняются (их содержимое не важно, но дырок быть не должно)
-    load = load.buffer(EXT3_CLOSE_M, quad_segs=8).buffer(-EXT3_CLOSE_M, quad_segs=8)
-    # острова (Монастирський и др.) — снаружи целиком: ни берега, ни деревьев, только вода вокруг
-    load = load.difference(islands.buffer(8.0))
-    json.dump([[round(x, 1), round(y, 1)] for x, y in route.coords],
-              open(path('boundary', 'ext3_route.json'), 'w'))   # для проверки на карте
+        if os.path.exists(v2):
+            load = read_area(v2)
+        else:
+            load = core.buffer(CONTEXT_BUFFER_M, join_style='round', quad_segs=8).union(ext)
+            load = load.union(ext2_polygon(d).buffer(EXT2_FRONTAGE_M, join_style='mitre'))
+        land3, water3, sketch, route, islands = ext3_polygon(d, element_polygon, load)
+        load = load.union(land3).union(water3)
+        # без «карманов»: вогнутости уже 2 x EXT3_CLOSE_M заполняются (их содержимое не важно, но дырок быть не должно)
+        load = load.buffer(EXT3_CLOSE_M, quad_segs=8).buffer(-EXT3_CLOSE_M, quad_segs=8)
+        # острова (Монастирський и др.) — снаружи целиком: ни берега, ни деревьев, только вода вокруг
+        load = load.difference(islands.buffer(8.0))
+        json.dump([[round(x, 1), round(y, 1)] for x, y in route.coords],
+                  open(path('boundary', 'ext3_route.json'), 'w'))   # для проверки на карте
+    # расширение 4: юго-восточный угол. Сглаживание (замыкание) — только около добавки, чтобы не заполнить
+    # вырезы вокруг островов в остальной части края; окно шире полосы, чтобы его край не дал своих «заплат»
+    add4, route4 = ext4_polygon(d, element_polygon, load)
+    near = add4.buffer(EXT4_LOCAL_M)
+    local = load.intersection(add4.buffer(2 * EXT4_LOCAL_M)).union(add4)
+    local = local.buffer(EXT3_CLOSE_M, quad_segs=8).buffer(-EXT3_CLOSE_M, quad_segs=8)
+    load = load.union(local.intersection(near))
+    json.dump([[round(x, 1), round(y, 1)] for x, y in route4.coords],
+              open(path('boundary', 'ext4_route.json'), 'w'))   # для проверки на карте
     # здания на краю: если здание взято (его точка внутри), в сцену входит весь его контур
     edge = load.boundary
     for e in d['elements']:
@@ -418,8 +529,9 @@ def main():
         ('area.geojson', core, {'name': 'Участок 1: ЖК «Баку» и квартал до пр. Лесі Українки',
                                 'source': 'OSM ways ' + ', '.join(str(w) for w, _ in CHAIN)}),
         ('load_area.geojson', load, {'name': 'Область сцены: центр правого берега от вокзала Дніпро-Головний до '
-                                       'Архієрейської протоки (Монастирський острів снаружи), от Дніпра до Довгої балки: по скетчу '
-                                       'пользователя, край — по улицам + прежняя область вокруг ЖК «Баку»'}),
+                                       'Архієрейської протоки (Монастирський острів снаружи), от Дніпра до Довгої балки и на юг вдоль '
+                                       'Набережної Перемоги до аквапарку Happy Day: по эскизам пользователя, край — по '
+                                       'улицам и воде + прежняя область вокруг ЖК «Баку»'}),
     ):
         fc = {'type': 'FeatureCollection', 'features': [
             {'type': 'Feature', 'properties': dict(props, area_m2=round(poly.area)),

@@ -148,6 +148,48 @@ def element_polygon(e):
     return p
 
 
+ISLAND_MIN_AREA = 1000.0   # остров Дніпра целиком в области и крупнее — суша; мельче или пересечённый краем — вода
+
+
+def river_islands(els, load):
+    """Острова (дыры контура крупной воды) у области -> (суша: целиком внутри и не мельче ISLAND_MIN_AREA,
+    вода: остальные, задевающие область; на карте это вода, объекты на них не строятся)."""
+    keep, drown = [], []
+    for e in els:
+        t = e.get('tags', {})
+        if e['type'] == 'node' or not (t.get('natural') == 'water' or t.get('waterway') == 'riverbank'):
+            continue
+        pg = element_polygon(e)
+        if pg is None or pg.area <= RIVER_MIN_AREA or not pg.intersects(load):
+            continue
+        for q in polys_of(pg):
+            for r in q.interiors:
+                h = Polygon(r)
+                if not h.intersects(load):
+                    continue
+                (keep if h.area >= ISLAND_MIN_AREA and load.contains(h) else drown).append(h)
+    keep, drown = unary_union(keep or [Polygon()]), unary_union(drown or [Polygon()])
+    shapely.prepare(drown)
+    return keep, drown
+
+
+def on_drowned_island(e, drown):
+    """Объект (кроме самой воды) большей частью на острове, который на карте — вода."""
+    t = e.get('tags', {})
+    if t.get('natural') == 'water' or t.get('waterway') == 'riverbank':
+        return False
+    if e['type'] == 'node':
+        pts = [(e['lat'], e['lon'])]
+    else:
+        g = e.get('geometry') or [p for m in e.get('members', []) for p in (m.get('geometry') or [])]
+        pts = [(p['lat'], p['lon']) for p in g if p]
+    if not pts:
+        return False
+    a = np.array(pts)
+    x, y = to_local(a[:, 0], a[:, 1])
+    return shapely.contains_xy(drown, x, y).mean() > 0.5
+
+
 def polys_of(g):
     if g is None or g.is_empty:
         return []
@@ -1466,6 +1508,12 @@ def main():
     load = orient(local_poly('load_area.geojson'), 1.0)
     shapely.prepare(core)
     shapely.prepare(load)
+    isl_keep, isl_drown = river_islands(els, load)
+    if not isl_drown.is_empty:
+        n0 = len(els)
+        els = [e for e in els if not on_drowned_island(e, isl_drown)]
+        print('острова Дніпра: внутри целиком (суша) %d, пересечены краем (вода) %d; объектов на них убрано: %d' % (
+            len(polys_of(isl_keep)), len(polys_of(isl_drown)), n0 - len(els)))
     bx0, by0, bx1, by1 = load.bounds
     # углы — на сетке рельефа, размер — целое число тайлов текстуры земли (см. ground_tiles)
     gx0, gy0 = math.floor((bx0 - 2) / GRID) * GRID, math.floor((by0 - 2) / GRID) * GRID
@@ -1527,8 +1575,13 @@ def main():
                 # островки внутри реки (дыры контура) считаем водой: суши у края области на воде не делаем
                 river.append(unary_union([Polygon(q.exterior) for q in polys_of(pg)]).intersection(load.buffer(200)))
     river = unary_union(river) if river else Polygon()
+    river = river.difference(isl_keep)      # острова, целиком вошедшие в область, — суша
     shapely.prepare(river)
     lvl = T.flatten_water(river)
+    if lvl is not None and not isl_keep.is_empty:
+        # суша острова не ниже воды (в DSM низкий остров местами ниже уровня, выглядел бы ямой)
+        X_, Y_ = np.meshgrid(T.x0 + np.arange(T.nx) * GRID, T.y0 + np.arange(T.ny) * GRID)
+        T.H = np.where(shapely.contains_xy(isl_keep, X_, Y_) & (T.H < lvl + 0.5), lvl + 0.5, T.H)
     if lvl is not None:
         print('  Дніпро: %.2f км2 в области, уровень воды %.1f м от e0' % (river.intersection(load).area / 1e6, lvl))
     (tpos, tnrm, tuv, tidx), (spos, snrm, suv), hmin, hmax = build_terrain_mesh(T, load, tex_bounds, holes=[pit])
@@ -2449,13 +2502,17 @@ def main():
                      'builder': 'tools/build_boundary.py',
                      'sketch': 'boundary/sketch_ext3.geojson (набросок пользователя 2026-12-30, привязан по 4 точкам; '
                                'ориентир, граница проведена по улицам и воде)',
-                     'previous': 'boundary/load_area_v2.geojson (область до расширения 2026-12-30)'},
+                     'sketch_ext4': 'boundary/sketch_ext4.geojson (линия пользователя на карте Google 2027-01-01 — '
+                                    'юго-восточный угол до вул. Набережна Перемоги, 56-А и аквапарку Happy Day; привязана '
+                                    'по метке адреса и прежнему краю, ~50 м; ориентир, край по улицам и воде)',
+                     'previous': 'boundary/load_area_v2.geojson (область до расширения 2026-12-30), '
+                                 'boundary/load_area_v3.geojson (до расширения 2027-01-01)'},
         'datasets': [
             {'id': 'osm', 'file': 'source/osm/raw_bbox.json', 'source': 'OpenStreetMap via Overpass API',
              'osm_base_timestamp': osm.get('osm3s', {}).get('timestamp_osm_base'),
              'downloaded': stamp(path('source', 'osm', 'raw_bbox.json')), 'license': 'ODbL 1.0',
              'attribution': '© участники OpenStreetMap',
-             'importer': 'tools/fetch_osm.py (bbox 48.436,34.995 — 48.497,35.095; прежняя выгрузка сохраняется '
+             'importer': 'tools/fetch_osm.py (bbox 48.424,34.995 — 48.497,35.095; прежняя выгрузка сохраняется '
                          'как raw_bbox_<дата>.json)'},
             {'id': 'dem', 'file': 'source/terrain/' + T.src, 'source': 'Copernicus DEM GLO-30 (AWS open data)',
              'downloaded': stamp(path('source', 'terrain', T.src)),
