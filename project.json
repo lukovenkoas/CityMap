@@ -117,6 +117,12 @@
    "file": "buildings/arena/arena.glb",
    "source": "модель бизнес-центра «Арена-Тауер», OSM way/90224171 (building=office, building:levels=24, height=86), и упрощённая модель стадиона «Дніпро-Арена» (relation/9080596, кровля relation/18271473 и её стеклянная полоса relation/18271474, корпус западной трибуны way/1332602769, терраса у северной трибуны way/1332628949, поле way/1332602004) (buildings/arena/build_arena.py) по девяти фото пользователя (снимки с дрона, с улицы, изнутри стадиона, проектный рендер башни; на двух — башня недостроена); контуры и рельеф — вырезка из карты buildings/arena/site.json; высоты пластин башни и их этажность, рёбра, террасы, отметка поля, высота кровли, ряды трибун, ферма и этажность корпусов — оценка по фото (см. buildings/arena/README.md)",
    "created": "2027-01-01"
+  },
+  {
+   "id": "novodvoryansky",
+   "file": "buildings/novodvoryansky/novodvoryansky.glb",
+   "source": "модель ЖК «Новодворянський», OSM way/879673388 (building=apartments, building:levels=26, вул. Володимира Вернадського, 29-К) (buildings/novodvoryansky/build_novodvoryansky.py) по трём фото пользователя (с севера сверху, с вул. Вернадського, рендер застройщика с сайта ЛУН); контур и рельеф — вырезка из карты buildings/novodvoryansky/site.json; высоты этажей, размер башни и положение подиума, раскладка рам на невидимых фасадах, кровля — оценка по фото (см. buildings/novodvoryansky/README.md)",
+   "created": "2027-01-01"
   }
  ],
  "viewer": {

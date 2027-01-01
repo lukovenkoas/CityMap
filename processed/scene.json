@@ -36567,6 +36567,22 @@
     ]
    },
    {
+    "mesh": "khr_4",
+    "bid": 230,
+    "tier": "context",
+    "pos": [
+     2922.88,
+     18.67,
+     656.11
+    ],
+    "yaw": 0.2635,
+    "scale": [
+     0.941,
+     1.0,
+     1.2
+    ]
+   },
+   {
     "mesh": "khr_3",
     "bid": 245,
     "tier": "context",
@@ -38306,6 +38322,22 @@
    ],
    "yaw": -0.0,
    "bid": 3383,
+   "tier": "context",
+   "parts": {}
+  },
+  {
+   "file": "../buildings/novodvoryansky/novodvoryansky.glb",
+   "node": "ZhK_Novodvoryansky",
+   "hide": [
+    "Ground"
+   ],
+   "pos": [
+    2933.2,
+    21.57,
+    705.02
+   ],
+   "yaw": -0.0,
+   "bid": 5722,
    "tier": "context",
    "parts": {}
   },
@@ -68057,7 +68089,7 @@
    "kind": "poi",
    "pos": [
     2933.2,
-    106.8,
+    109.9,
     705.0
    ]
   },
