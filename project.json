@@ -6,7 +6,7 @@
   "origin": {
    "lat": 48.468648,
    "lon": 35.022258,
-   "note": "совпадает с origin модели home/model.glb"
+   "note": "совпадает с origin модели buildings/home/model.glb"
   },
   "elevation_origin_m": 71.01
  },
@@ -39,9 +39,10 @@
   },
   {
    "id": "home",
-   "file": "home/model.glb",
-   "source": "индивидуальная модель (home/build_baku.py)",
-   "metadata": "home/metadata.json"
+   "file": "buildings/home/model.glb",
+   "source": "индивидуальная модель (buildings/home/build_baku.py)",
+   "metadata": "buildings/home/metadata.json",
+   "note": "включает дом вул. Старокозацька, 71 (узел Starokozatska_71, OSM way/89596846): уличный фасад — по снимку панорамы улиц от пользователя (buildings/home/starokozatska71_front.webp, только образец, в сайт не входит), тыл — по фото 1, 8, 9; высоты и линия среза тыла — оценка"
   },
   {
    "id": "overrides",

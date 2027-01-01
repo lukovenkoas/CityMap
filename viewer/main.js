@@ -1,4 +1,4 @@
-// Просмотрщик локальной 3D-сцены. Все данные читаются из ../processed и ../home — без сетевых запросов наружу.
+// Просмотрщик локальной 3D-сцены. Все данные читаются из ../processed и ../buildings — без сетевых запросов наружу.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -274,7 +274,16 @@ async function main() {
   try {
     const hg = await loader.loadAsync(SCENE.home.model.replace('../', '../'));
     hg.scene.position.fromArray(SCENE.home.position);
-    hg.scene.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.userData.pick = 'home'; } });
+    // отдельные здания внутри модели дома (SCENE.home.parts: имя узла -> bid) показывают свою карточку
+    const hp = SCENE.home.parts || {};
+    const homePart = (o) => { for (let p = o; p; p = p.parent) if (hp[p.name] !== undefined) return hp[p.name]; };
+    hg.scene.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = o.receiveShadow = true;
+      const bid = homePart(o);
+      if (bid !== undefined) o.userData = { pick: 'tile', bid };
+      else o.userData.pick = 'home';
+    });
     homeRoot.add(hg.scene);
     HOME_META = await (await fetch(SCENE.home.metadata)).json();
   } catch (e) { console.warn('home model', e); }
@@ -486,7 +495,11 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   const hits = pickAt(e, [tileRoot, homeRoot, ...terrainMeshes]);
   const h = hits.find((x) => x.object.visible && x.object.userData.pick) || null;
   if (!h) { showInfo(null); return; }
-  if (h.object.userData.pick === 'home') { showInfo(BUILDINGS.find((b) => b.tier === 'home'), true); return; }
+  if (h.object.userData.pick === 'home') {
+    const homeIds = (SCENE.home.osm_ways || []).map((w) => 'way/' + w);
+    showInfo(BUILDINGS.find((b) => homeIds.includes(b.id)) || BUILDINGS.find((b) => b.tier === 'home'), true);
+    return;
+  }
   const bid = h.object.userData.bids?.[h.instanceId] ?? h.object.userData.bid ?? h.object.geometry.attributes._bid?.getX(h.face.a);
   showInfo(bid !== undefined && bid >= 0 ? BUILDINGS[Math.round(bid)] : null);
 });

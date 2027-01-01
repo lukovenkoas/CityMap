@@ -3,7 +3,7 @@ import pathlib
 import struct
 
 root = pathlib.Path('.')
-files = list((root / 'processed').rglob('*.glb')) + [root / 'home/model.glb'] + list((root / 'buildings').rglob('*.glb'))
+files = list((root / 'processed').rglob('*.glb')) + [root / 'buildings/home/model.glb'] + list((root / 'buildings').rglob('*.glb'))
 bad = []
 for path in files:
     try:

@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 """Сборка сцены участка: рельеф + текстура земли + здания + деревья.
 
-Вход:   source/osm/raw_bbox.json, source/terrain/*.tif, boundary/*.geojson, home/metadata.json
+Вход:   source/osm/raw_bbox.json, source/terrain/*.tif, boundary/*.geojson, buildings/home/metadata.json
 Выход:  processed/  (terrain.glb, tiles/*.glb, textures/*, buildings.json, trees.json, scene.json)
 
-Детализация зданий зависит от расстояния до дома (ЖК «Баку» — отдельная модель home/model.glb):
+Детализация зданий зависит от расстояния до дома (ЖК «Баку» — отдельная модель buildings/home/model.glb):
     near    (<= NEAR_M от дома): окна по этажам, витрины по данным OSM (shop/amenity внутри контура),
                                  парапет, машинные помещения на крыше, входы с козырьками
     core    (внутри границы участка): окна по этажам, витрины, парапет
@@ -30,7 +30,7 @@ from shapely.geometry.polygon import orient
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import (ROOT, LAT0, LON0, HOME_WAYS, P, to_local, to_geo, path, load_osm,  # noqa: E402
-                    HOME_COVER_ST, HOME_PIT_ST, home_rect)
+                    HOME_COVER_ST, HOME_PIT_ST, HOME_PARTS, home_rect)
 from glb import Mesher, write_glb  # noqa: E402
 import textures  # noqa: E402
 import dds  # noqa: E402
@@ -1694,6 +1694,8 @@ def main():
     part_first = {(lo, node): (v_[0] if isinstance(v_, list) else v_) for lo, L_ in MODEL_LANDMARKS.items()
                   for node, v_ in L_.get('parts', {}).items()}
     part_bids = {}
+    home_part_of = {v['osm']: k for k, v in HOME_PARTS.items()}
+    home_part_bids = {}
     # Владелец каждой building:part: часть должна строиться ровно один раз. Если её точка попадает
     # в несколько контуров building (дубли в OSM, напр. «Дом на Катеринославском» внутри контура
     # «Енігми»), копии в одних плоскостях дают z-fighting — дом «мигает» при перерисовке.
@@ -1750,7 +1752,7 @@ def main():
             t = dict(t)
             t['_style'] = UNIQUE_TODO[UNIQUE_OF[oid]]['style']
         cov = pg.intersection(cover).area / max(pg.area, 1e-6)
-        is_home = e['id'] in HOME_WAYS or cov > 0.4
+        is_home = e['id'] in HOME_WAYS or (cov > 0.4 and oid not in home_part_of)
         dist = float(pg.distance(home))
         tier = 'home' if is_home else ('near' if dist <= NEAR_M else
                                        ('core' if core.contains(pg.representative_point()) else 'context'))
@@ -1767,7 +1769,17 @@ def main():
             rec['series'] = sr['key']
             rec['series_size'] = sr['size']
         if is_home:
-            rec['model'] = 'home/model.glb'
+            rec['model'] = 'buildings/home/model.glb'
+            continue
+        if oid in home_part_of:
+            node = home_part_of[oid]
+            hp_ = HOME_PARTS[node]
+            home_part_bids[node] = rec['bid']
+            rec.update({'style': 'landmark', 'model': 'buildings/home/model.glb',
+                        'model_fit': 'входит в модель дома ЖК «Баку» (узел %s): %s' % (node, hp_['note']),
+                        'levels': hp_.get('levels'), 'height_m': hp_.get('height'),
+                        'height_method': 'отдельная модель (оценка по фото)',
+                        'base_z': YARD_Z, 'top_z': round(YARD_Z + hp_.get('height', 6.0), 2)})
             continue
         if oid in part_of:
             lo, node = part_of[oid]
@@ -2360,8 +2372,8 @@ def main():
         'tiles': tiles,
         'buildings': 'buildings.json',
         'trees': 'trees.json',
-        'home': {'model': '../home/model.glb', 'metadata': '../home/metadata.json', 'position': [0, 0, 0],
-                 'center': [55, 40], 'osm_ways': list(HOME_WAYS)},
+        'home': {'model': '../buildings/home/model.glb', 'metadata': '../buildings/home/metadata.json', 'position': [0, 0, 0],
+                 'center': [55, 40], 'osm_ways': list(HOME_WAYS), 'parts': home_part_bids},
         'boundary': {'core': ring(core), 'load': ring(load)},
         'materials': {
             'facade_res': {'map': 'textures/facade_res.png'}, 'facade_brick': {'map': 'textures/facade_brick.png'},
@@ -2402,7 +2414,7 @@ def main():
         'name': 'Локальная 3D-карта: Днепр, центр от вокзала до Монастирського острова (ЖК «Баку»)',
         'crs': {'exchange': 'EPSG:4326 (WGS84)',
                 'scene': 'локальная равнопромежуточная проекция вокруг origin, метры; x восток, y север, z вверх',
-                'origin': {'lat': LAT0, 'lon': LON0, 'note': 'совпадает с origin модели home/model.glb'},
+                'origin': {'lat': LAT0, 'lon': LON0, 'note': 'совпадает с origin модели buildings/home/model.glb'},
                 'elevation_origin_m': round(T.e0, 2)},
         'boundary': {'core': 'boundary/area.geojson', 'load_area': 'boundary/load_area.geojson',
                      'builder': 'tools/build_boundary.py',
@@ -2421,8 +2433,11 @@ def main():
              'license': 'Copernicus DEM licence (свободное использование с атрибуцией)',
              'attribution': '© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA',
              'note': 'это DSM (с крышами и кронами); рельеф получен фильтром 15-го перцентиля 5x5 + сглаживание — оценка'},
-            {'id': 'home', 'file': 'home/model.glb', 'source': 'индивидуальная модель (home/build_baku.py)',
-             'metadata': 'home/metadata.json'},
+            {'id': 'home', 'file': 'buildings/home/model.glb', 'source': 'индивидуальная модель (buildings/home/build_baku.py)',
+             'metadata': 'buildings/home/metadata.json',
+             'note': 'включает дом вул. Старокозацька, 71 (узел Starokozatska_71, OSM way/89596846): уличный фасад — '
+                     'по снимку панорамы улиц от пользователя (buildings/home/starokozatska71_front.webp, только '
+                     'образец, в сайт не входит), тыл — по фото 1, 8, 9; высоты и линия среза тыла — оценка'},
             {'id': 'overrides', 'file': 'custom/overrides.json', 'source': 'ручные правки пользователя'},
             {'id': 'khrushchyovka', 'file': 'buildings/khrushchyovka/khrushchyovka.py',
              'source': 'типовая модель пользователя (процедурный генератор Blender); варианты длины — '

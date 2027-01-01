@@ -739,8 +739,8 @@
  "buildings": "buildings.json",
  "trees": "trees.json",
  "home": {
-  "model": "../home/model.glb",
-  "metadata": "../home/metadata.json",
+  "model": "../buildings/home/model.glb",
+  "metadata": "../buildings/home/metadata.json",
   "position": [
    0,
    0,
@@ -753,7 +753,10 @@
   "osm_ways": [
    89596764,
    435003618
-  ]
+  ],
+  "parts": {
+   "Starokozatska_71": 1560
+  }
  },
  "boundary": {
   "core": [

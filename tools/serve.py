@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Локальный сервер просмотрщика: python tools/serve.py [порт]  ->  http://localhost:8080/viewer/
 
-Раздаёт папку проекта (viewer/, processed/, home/) только на localhost.
+Раздаёт папку проекта (viewer/, processed/, buildings/) только на localhost.
 MIME-типы задаются явно: на Windows реестр иногда отдаёт .js как text/plain,
 и тогда браузер не запускает ES-модули.
 """
