@@ -36605,7 +36605,7 @@
     "tier": "context",
     "pos": [
      2404.61,
-     45.25,
+     45.42,
      1450.54
     ],
     "yaw": 0.8721,
@@ -38498,6 +38498,25 @@
    }
   },
   {
+   "file": "../buildings/amsterdam/amsterdam.glb",
+   "node": "ZhK_Amsterdam",
+   "hide": [
+    "Ground"
+   ],
+   "pos": [
+    3332.77,
+    -9.85,
+    424.23
+   ],
+   "yaw": -0.0,
+   "bid": 3193,
+   "tier": "context",
+   "parts": {
+    "Amsterdam_Office": 3190,
+    "Amsterdam_2": 3602
+   }
+  },
+  {
    "file": "../buildings/ozerka/ozerka.glb",
    "node": "Market_Ozerka",
    "hide": [
@@ -38558,6 +38577,24 @@
    "bid": 6242,
    "tier": "context",
    "parts": {}
+  },
+  {
+   "file": "../buildings/iq-house/iq_house.glb",
+   "node": "ZhK_iQ_House",
+   "hide": [
+    "Ground"
+   ],
+   "pos": [
+    2470.14,
+    45.12,
+    1436.9
+   ],
+   "yaw": -0.0,
+   "bid": 6309,
+   "tier": "context",
+   "parts": {
+    "IQ_House5": 6421
+   }
   },
   {
    "file": "../buildings/most/most.glb",
@@ -80657,7 +80694,7 @@
    "kind": "poi",
    "pos": [
     2404.5,
-    66.2,
+    66.4,
     1450.7
    ]
   },
@@ -81872,7 +81909,7 @@
    "kind": "poi",
    "pos": [
     3319.4,
-    9.3,
+    35.2,
     410.9
    ]
   },
@@ -82196,7 +82233,7 @@
    "kind": "poi",
    "pos": [
     3324.1,
-    19.3,
+    21.9,
     500.9
    ]
   },
@@ -82205,7 +82242,7 @@
    "kind": "poi",
    "pos": [
     3328.6,
-    14.2,
+    26.1,
     473.7
    ]
   },
@@ -82610,7 +82647,7 @@
    "kind": "poi",
    "pos": [
     2485.8,
-    110.8,
+    123.0,
     1430.8
    ]
   },

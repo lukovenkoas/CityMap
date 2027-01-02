@@ -123,6 +123,18 @@
    "file": "buildings/novodvoryansky/novodvoryansky.glb",
    "source": "модель ЖК «Новодворянський», OSM way/879673388 (building=apartments, building:levels=26, вул. Володимира Вернадського, 29-К) (buildings/novodvoryansky/build_novodvoryansky.py) по трём фото пользователя (с севера сверху, с вул. Вернадського, рендер застройщика с сайта ЛУН); контур и рельеф — вырезка из карты buildings/novodvoryansky/site.json; высоты этажей, размер башни и положение подиума, раскладка рам на невидимых фасадах, кровля — оценка по фото (см. buildings/novodvoryansky/README.md)",
    "created": "2027-01-01"
+  },
+  {
+   "id": "iq-house",
+   "file": "buildings/iq-house/iq_house.glb",
+   "source": "модель ЖК «iQ-House», OSM way/1221527240 (building=apartments, building:levels=20, вул. Володимира Моссаковського, 7) и дом 5 того же комплекса way/1290954329 (третье крыло «П») (buildings/iq-house/build_iq_house.py) по фото пользователя (с дрона с юга, сверху 2018, двор, рендер застройщика с сайта ЛУН) и его словам (наружные пояса горизонтальные, во дворе вертикальные полосы); число секций и этажность «9-11, 15, 20», потолки 3–3.3 м, крышная котельная — страница ЖК на lun.ua; контур и рельеф — вырезка из карты buildings/iq-house/site.json; раскладка секций по этажности, высоты этажей, цветовые вставки дворовых фасадов — оценка по фото (см. buildings/iq-house/README.md)",
+   "created": "2027-01-02"
+  },
+  {
+   "id": "amsterdam",
+   "file": "buildings/amsterdam/amsterdam.glb",
+   "source": "модель комплекса «Амстердам», OSM way/151360605 (building=terrace, building:levels=4, name Амстердам, addr 15), «Амстердам 2» way/228895352 (building=terrace, building:levels=3) и подиум way/151360601 (building=yes, Січеславська Набережна, 53) (buildings/amsterdam/build_amsterdam.py) по шести фото пользователя (с набережной, с дрона с севера и северо-запада, с востока, сверху с юга 2011); 7 этажей — SkyscraperPage (Amsterdam, 15 Shaumian St., 2004–2007); контуры и рельеф — вырезка из карты buildings/amsterdam/site.json; раскладка щипцов и эркеров, высоты этажей, цоколя и башни, этажность «Амстердама 2» и подиума, невидимые фасады — оценка по фото (см. buildings/amsterdam/README.md)",
+   "created": "2027-01-02"
   }
  ],
  "viewer": {
