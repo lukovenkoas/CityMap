@@ -38422,6 +38422,24 @@
  },
  "landmarks": [
   {
+   "file": "../buildings/railway/railway.glb",
+   "node": "Railway_Station",
+   "hide": [
+    "Ground"
+   ],
+   "pos": [
+    -519.86,
+    -12.12,
+    -980.47
+   ],
+   "yaw": -0.0,
+   "bid": 98,
+   "tier": "context",
+   "parts": {
+    "Platforms": 6587
+   }
+  },
+  {
    "file": "../buildings/theatre/theatre.glb",
    "node": "Theatre_Mushlia",
    "hide": [
@@ -80600,6 +80618,15 @@
    ]
   },
   {
+   "text": "Вокзал Днiпро-Головний",
+   "kind": "poi",
+   "pos": [
+    -520.9,
+    17.9,
+    -980.5
+   ]
+  },
+  {
    "text": "Літній театр",
    "kind": "poi",
    "pos": [
@@ -83705,15 +83732,6 @@
    ]
   },
   {
-   "text": "⚑ Вокзал Дніпро-Головний",
-   "kind": "todo",
-   "pos": [
-    -520.9,
-    20.6,
-    -980.5
-   ]
-  },
-  {
    "text": "⚑ Спасо-Преображенський собор",
    "kind": "todo",
    "pos": [
@@ -83787,18 +83805,6 @@
   }
  ],
  "todo": [
-  {
-   "id": "way/32202196",
-   "also": [],
-   "name": "Вокзал Дніпро-Головний",
-   "note": "здание вокзала со шпилем и башнями; сейчас — по building:part OSM (80 частей)",
-   "bid": 98,
-   "pos": [
-    -520.9,
-    20.6,
-    -980.5
-   ]
-  },
   {
    "id": "relation/6428027",
    "also": [],

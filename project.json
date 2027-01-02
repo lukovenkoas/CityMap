@@ -135,6 +135,12 @@
    "file": "buildings/amsterdam/amsterdam.glb",
    "source": "модель комплекса «Амстердам», OSM way/151360605 (building=terrace, building:levels=4, name Амстердам, addr 15), «Амстердам 2» way/228895352 (building=terrace, building:levels=3) и подиум way/151360601 (building=yes, Січеславська Набережна, 53) (buildings/amsterdam/build_amsterdam.py) по шести фото пользователя (с набережной, с дрона с севера и северо-запада, с востока, сверху с юга 2011); 7 этажей — SkyscraperPage (Amsterdam, 15 Shaumian St., 2004–2007); контуры и рельеф — вырезка из карты buildings/amsterdam/site.json; раскладка щипцов и эркеров, высоты этажей, цоколя и башни, этажность «Амстердама 2» и подиума, невидимые фасады — оценка по фото (см. buildings/amsterdam/README.md)",
    "created": "2027-01-02"
+  },
+  {
+   "id": "railway",
+   "file": "buildings/railway/railway.glb",
+   "source": "модель вокзала Дніпро-Головний, OSM way/32202196 (building=train_station, addr 11) и его 80 частей building:part (высоты и контуры объёмов, точки колонн), платформы railway=platform, навесы над ними — 45 контуров building=roof (стеклянные своды и плоские полосы), пешеходный мост way/64580256 и его лестницы highway=steps (buildings/railway/build_railway.py) по четырём фото пользователя (главный фасад с площади, колоннада, с высоты с юго-запада, со стороны путей); вырезка контуров и рельефа — buildings/railway/site.json; отметки арки и аттиков, кровли, окна невидимых фасадов, высота навесов, платформ и моста, расстановка опор моста, тыльные буквы «ДНІПРО» — оценка по фото (см. buildings/railway/README.md)",
+   "created": "2027-01-02"
   }
  ],
  "viewer": {
