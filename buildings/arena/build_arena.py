@@ -459,7 +459,7 @@ class Group:
         self.name = name
         self.prims = {}
 
-    def tri(self, m, Pt, uv, col, nref=None):
+    def tri(self, m, Pt, uv, col, nref=None, seed=0.0):
         Pt = np.asarray(Pt, float)
         n = np.cross(Pt[1] - Pt[0], Pt[2] - Pt[0])
         ln = np.linalg.norm(n)
@@ -469,15 +469,16 @@ class Group:
             Pt = Pt[[0, 2, 1]]
             uv = [uv[0], uv[2], uv[1]]
             n = -n
-        e = self.prims.setdefault(m, [[], [], [], []])
+        e = self.prims.setdefault(m, [[], [], [], [], []])
         e[0].append(Pt)
         e[1].append(np.repeat((n / ln)[None], 3, 0))
         e[2].append(np.asarray(uv, float))
         e[3].append(np.repeat(np.asarray(col, float)[None], 3, 0))
+        e[4].append([seed] * 3)
 
-    def quad(self, m, Pt, uv, col=(1, 1, 1), nref=None):
-        self.tri(m, [Pt[0], Pt[1], Pt[2]], [uv[0], uv[1], uv[2]], col, nref)
-        self.tri(m, [Pt[0], Pt[2], Pt[3]], [uv[0], uv[2], uv[3]], col, nref)
+    def quad(self, m, Pt, uv, col=(1, 1, 1), nref=None, seed=0.0):
+        self.tri(m, [Pt[0], Pt[1], Pt[2]], [uv[0], uv[1], uv[2]], col, nref, seed)
+        self.tri(m, [Pt[0], Pt[2], Pt[3]], [uv[0], uv[2], uv[3]], col, nref, seed)
 
     def ntris(self):
         return sum(len(v[0]) for v in self.prims.values())
@@ -491,6 +492,14 @@ def v3(p2, z):
     return np.array([p2[0], p2[1], z], float)
 
 
+WIN_SEQ = [0]   # номер стены: вместе с клеткой даёт номер окна (_WINSEED) для ночного режима просмотрщика
+
+
+def win_seed(i, j):
+    """Номер клетки фасада (столбец i, ряд j текущей стены) — целое, точно представимое во float32."""
+    return float((WIN_SEQ[0] * 1009 + i * 37 + j * 3) % 999983)
+
+
 def wall(g, p0, p1, zb, zt, pick, ch, zref, n=None, cw=None):
     """Стена от p0 (слева, если смотреть снаружи) до p1, от zb до zt. Клетки по высоте — ряды ch от zref;
     по длине — n равных или ширины cw (от p0). pick(i, j, full, ncol) — имя клетки; full — ряд целиком ниже
@@ -501,6 +510,7 @@ def wall(g, p0, p1, zb, zt, pick, ch, zref, n=None, cw=None):
         return
     u = (p1 - p0) / Lw
     nrm = np.array([u[1], -u[0], 0.0])
+    WIN_SEQ[0] += 1
     if n:
         cols = [(Lw * i / n, Lw * (i + 1) / n, Lw * i / n, Lw / n) for i in range(n)]
     else:
@@ -523,7 +533,8 @@ def wall(g, p0, p1, zb, zt, pick, ch, zref, n=None, cw=None):
             fa, fb = (sa - so) / sw, (sb - so) / sw
             va, vb = (zz - lo) / ch, (zz - hi) / ch
             g.quad(A.name, [v3(p0 + u * sa, lo), v3(p0 + u * sb, lo), v3(p0 + u * sb, hi), v3(p0 + u * sa, hi)],
-                   [A.uv(name, fa, va), A.uv(name, fb, va), A.uv(name, fb, vb), A.uv(name, fa, vb)], nref=nrm)
+                   [A.uv(name, fa, va), A.uv(name, fb, va), A.uv(name, fb, vb), A.uv(name, fa, vb)], nref=nrm,
+                   seed=win_seed(i, j))
 
 
 def tface(g, col, p0, p1, z0, z1, m='trim', toward=None):
@@ -671,6 +682,9 @@ def build_tower(g):
             if zb < F0 + LB:
                 wall(g, p0, p1, zb, F0 + LB, lobby_pick(f), LB, F0, n=ncol)
             wall(g, p0, p1, max(zb, F0 + LB), zt, glass_pick({'back': 11, 'mid': 37, 'front': 71}[name] + k * 13), FH, F0 + LB, n=ncol)
+            if f == 'NE':   # световая полоса по верху пластины (вечером голубая, фото 1)
+                o = EV * 0.06
+                tface(g, C_FIN_LED, p0 + o, p1 + o, zt - 0.5, zt - 0.15, 'led')
         # кровля: стеклянный парапет изнутри, отлив, покрытие
         dz = deck(n)
         vin0 = v0 + (0.3 if name == 'back' else 0.0)
@@ -733,7 +747,7 @@ def build_fins(g):
             a0, a1 = v3(TP(uc - FIN_W, D_T + w0), z0), v3(TP(uc + FIN_W, D_T + w0), z0)
             b0, b1 = v3(TP(uc - FIN_W, D_T + w1), z1), v3(TP(uc + FIN_W, D_T + w1), z1)
             nz = np.array([*(EV * (z0 - z1)), (w1 - w0)])
-            g.quad('shiny', [a0, a1, b1, b0], NOUV, lin(C_FIN_LED), nref=nz)
+            g.quad('led', [a0, a1, b1, b0], NOUV, lin(C_FIN_LED), nref=nz)   # лицевая грань ребра — подсветка
     # общая балка по верху рёбер
     box_uv(g, ua - 0.5, ub + 0.5, D_T, D_T + 0.95, zt - 0.6, zt + 0.35, C_FIN, 'shiny')
 
@@ -1097,6 +1111,8 @@ MATS = {
     'matte': dict(atlas=MATTE, rough=0.86, metal=0.0),
     'trim': dict(color=(255, 255, 255), rough=0.72, metal=0.0, vcol=True),
     'shiny': dict(color=(255, 255, 255), rough=0.34, metal=0.6, vcol=True),
+    # подсветка рёбер и полос по верху пластин: днём серебристый металл, ночью просмотрщик зажигает её голубым
+    'led': dict(color=(255, 255, 255), rough=0.34, metal=0.6, vcol=True),
 }
 
 
@@ -1140,13 +1156,15 @@ def write_glb(groups, path, extras):
         for m in used:
             if m not in g.prims:
                 continue
-            pl, nl, ul, cl = g.prims[m]
+            pl, nl, ul, cl, sl = g.prims[m]
             pos = to_yup(np.concatenate(pl).reshape(-1, 3))
             nrm = to_yup(np.concatenate(nl).reshape(-1, 3))
             uv = np.concatenate(ul).reshape(-1, 2).astype(np.float32)
             attrs = [("POSITION", pos, "VEC3"), ("NORMAL", nrm, "VEC3"), ("TEXCOORD_0", uv, "VEC2")]
             if MATS[m].get('vcol'):
                 attrs.append(("COLOR_0", np.concatenate(cl).reshape(-1, 3).astype(np.float32), "VEC3"))
+            if 'atlas' in MATS[m]:   # номер клетки фасада: ночью окно горит целиком (viewer/night.js)
+                attrs.append(("_WINSEED", np.asarray(sl, np.float32).reshape(-1), "SCALAR"))
             acc = {}
             for key, arr, typ in attrs:
                 a = {"bufferView": push(arr.astype(np.float32).tobytes(), 34962), "componentType": 5126,
@@ -1196,6 +1214,11 @@ def main():
         "parts": {"Arena_Stadium": "relation/9080596 + relation/18271473 + relation/18271474", "Arena_West": "way/1332602769",
                   "Arena_North": "way/1332628949"},
         "optional": "Ground — рельеф участка из site.json, для отдельного просмотра; на карте скрыт",
+        # ночной режим просмотрщика: стеклянные ячейки атласа facade (окна) и цвет подсветки материала led (фото 1)
+        "night": {"window_uv": {"facade": [[round(FACADE.uv(k, 0, 0)[0], 5), round(FACADE.uv(k, 0, 0)[1], 5),
+                                 round(FACADE.uv(k, 1, 1)[0], 5), round(FACADE.uv(k, 1, 1)[1], 5), 0]
+                                for k in ('g%d' % v for v in range(len(GKINDS)))]},
+                  "window_kind": "office", "window_attr": True, "led": [0.05, 0.55, 1.0]},
     })
     tris = {k: groups[k].ntris() for k in order}
     print('%s: %.0f KB; треугольников: %s (без Ground %d); атласы: facade %dx%d, matte %dx%d' % (

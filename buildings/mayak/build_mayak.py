@@ -406,8 +406,8 @@ class Group:
         self.name = name
         self.prims = {}
 
-    def tri(self, m, Pt, uv, col):
-        e = self.prims.setdefault(m, [[], [], [], []])
+    def tri(self, m, Pt, uv, col, seed=0.0):
+        e = self.prims.setdefault(m, [[], [], [], [], []])
         Pt = np.asarray(Pt, float)
         n = np.cross(Pt[1] - Pt[0], Pt[2] - Pt[0])
         ln = np.linalg.norm(n)
@@ -417,6 +417,7 @@ class Group:
         e[1].append(np.repeat((n / ln)[None], 3, 0))
         e[2].append(np.asarray(uv, float))
         e[3].append(np.repeat(np.asarray(col, float)[None], 3, 0))
+        e[4].append([seed] * 3)
 
     def quad(self, m, Pt, uv, col=(1, 1, 1)):
         self.tri(m, [Pt[0], Pt[1], Pt[2]], [uv[0], uv[1], uv[2]], col)
@@ -448,6 +449,14 @@ def clip_top(poly, s0, z0, s1, z1):
     return out
 
 
+WIN_SEQ = [0]   # номер стены: вместе с клеткой даёт номер окна (_WINSEED) для ночного режима просмотрщика
+
+
+def win_seed(i, j):
+    """Номер клетки фасада (столбец i, ряд j текущей стены) — целое, точно представимое во float32."""
+    return float((WIN_SEQ[0] * 1009 + i * 37 + j * 3) % 999983)
+
+
 def wall(g, p0, p1, zb, zt0, zt1, pick, ch, zref, cw=None, n=None):
     """Стена от p0 (слева снаружи) до p1, низ zb, верх — прямая zt0..zt1 (наклонный верх срезает клетки).
     Клетки по высоте — ряды ch от zref; по длине — n равных (fit) или ширины cw (tile, от p0).
@@ -457,6 +466,7 @@ def wall(g, p0, p1, zb, zt0, zt1, pick, ch, zref, cw=None, n=None):
     if L < 0.02:
         return
     u = (p1 - p0) / L
+    WIN_SEQ[0] += 1
     if n:
         cols = [(L * i / n, L * (i + 1) / n, L * i / n, L / n) for i in range(n)]
     else:
@@ -484,8 +494,9 @@ def wall(g, p0, p1, zb, zt0, zt1, pick, ch, zref, cw=None, n=None):
             A = ATLAS[CELLS[name]['atlas']]
             pts = [v3(p0 + u * s, z) for s, z in poly]
             uvs = [A.uv(name, (s - so) / sw, (zz - z) / ch) for s, z in poly]
+            seed = win_seed(i, j)
             for k in range(1, len(poly) - 1):
-                g.tri(A.name, [pts[0], pts[k], pts[k + 1]], [uvs[0], uvs[k], uvs[k + 1]], (1, 1, 1))
+                g.tri(A.name, [pts[0], pts[k], pts[k + 1]], [uvs[0], uvs[k], uvs[k + 1]], (1, 1, 1), seed)
 
 
 def tface(g, col, p0, p1, z0, z1, zt1=None):
@@ -569,7 +580,10 @@ def parapet(g, p0, p1, za, zb):
     """Внутренняя сторона парапета, отлив и ограждение кровли (стойки через ~2.5 м, поручень)."""
     d = unit(p1 - p0)
     n_in = np.array([-d[1], d[0]]) * 0.3            # внутрь контура (контур против часовой)
-    tface(g, C_ROOF, p1 + n_in, p0 + n_in, zb, zb + PAR, za + PAR)
+    # низ идёт по линии кровли za..zb (раньше был плоским на zb: на стенах с наклонным верхом при za < zb
+    # грань вылезала над парапетом треугольником, видимым только изнутри)
+    g.quad('trim', [v3(p1 + n_in, zb), v3(p0 + n_in, za), v3(p0 + n_in, za + PAR), v3(p1 + n_in, zb + PAR)], NOUV,
+           lin(C_ROOF))
     q = [p0 + n_in * 0.0, p1, p1 + n_in, p0 + n_in]
     g.quad('trim', [v3(q[0], za + PAR), v3(q[1], zb + PAR), v3(q[2], zb + PAR + 0.02), v3(q[3], za + PAR + 0.02)],
            NOUV, lin(C_CAP))
@@ -800,6 +814,28 @@ def build_ground(g):
             g.quad('trim', Pq, NOUV, col)
 
 
+# ============================================================================ ночь
+def night_rects():
+    """Стёкла окон в атласах для ночного режима просмотрщика: [u0, v0, u1, v1, 0] по материалам (клетка окна —
+    те же размеры, что в cassette_cell / brick_win_cell / podium_win_cell / curtain_cell)."""
+    def r(A, key, x0, y0, x1, y1):            # метры внутри клетки, y — от верха клетки
+        c = A.cells[key]
+        (u0, v0), (u1, v1) = A.uv(key, x0 / c['w'], y0 / c['h']), A.uv(key, x1 / c['w'], y1 / c['h'])
+        return [round(u0, 5), round(v0, 5), round(u1, 5), round(v1, 5), 0]
+    fac, mat = [], []
+    for v in range(NV):
+        fac.append(r(FACADE, 'casA%d' % v, 0.03, FH - 2.95, 1.48, FH - 0.7))
+        fac.append(r(FACADE, 'casB%d' % v, 1.52, FH - 2.95, 2.97, FH - 0.7))
+        mat.append(r(MATTE, 'bwin%d' % v, 0.3, FH - 0.6 - 2.25, 1.3, FH - 0.6))
+        mat.append(r(MATTE, 'bbal%d' % v, 0.35, FH - 0.05 - 2.35, 1.25, FH - 0.05))
+        mat.append(r(MATTE, 'bbal%d' % v, 1.45, FH - 0.9 - 1.5, 2.7, FH - 0.9))
+        mat.append(r(MATTE, 'pwin%d' % v, 0.55, LV - 3.75, 2.45, LV - 0.85))
+    mat.append(r(MATTE, 'bslit', 0.26, FH - 0.2 - 2.9, 0.54, FH - 0.2))
+    for k in ('curtain', 'curtain_shop'):
+        fac.append(r(FACADE, k, 0, 0, 2.0, LV))
+    return {'facade': fac, 'matte': mat}
+
+
 # ============================================================================ экспорт glTF
 MATS = {
     'facade': dict(atlas=FACADE, rough=0.32, metal=0.45),
@@ -848,13 +884,15 @@ def write_glb(groups, path, extras):
         for m in used:
             if m not in g.prims:
                 continue
-            pl, nl, ul, cl = g.prims[m]
+            pl, nl, ul, cl, sl = g.prims[m]
             pos = to_yup(np.concatenate(pl).reshape(-1, 3))
             nrm = to_yup(np.concatenate(nl).reshape(-1, 3))
             uv = np.concatenate(ul).reshape(-1, 2).astype(np.float32)
             attrs = [("POSITION", pos, "VEC3"), ("NORMAL", nrm, "VEC3"), ("TEXCOORD_0", uv, "VEC2")]
             if MATS[m].get('vcol'):
                 attrs.append(("COLOR_0", np.concatenate(cl).reshape(-1, 3).astype(np.float32), "VEC3"))
+            if 'atlas' in MATS[m]:   # номер клетки фасада: ночью окно горит целиком (viewer/night.js)
+                attrs.append(("_WINSEED", np.asarray(sl, np.float32).reshape(-1), "SCALAR"))
             acc = {}
             for key, arr, typ in attrs:
                 a = {"bufferView": push(arr.astype(np.float32).tobytes(), 34962), "componentType": 5126,
@@ -900,6 +938,7 @@ def main():
         "origin": "центр контура OSM way/1153608329 и минимальная отметка рельефа под ним (см. site.json)",
         "site_origin_scene_m": SITE['origin'],
         "optional": "Ground — рельеф участка из site.json, для отдельного просмотра; на карте скрыт",
+        "night": {"window_uv": night_rects(), "window_kind": "res", "window_attr": True},
     })
     tris = sum(len(gr.prims[m][0]) for k, gr in groups.items() for m in gr.prims if k != 'Ground')
     zmax = max(np.concatenate(gr.prims[m][0]).reshape(-1, 3)[:, 2].max() for k, gr in groups.items()

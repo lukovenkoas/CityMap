@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DDSLoader } from 'three/addons/loaders/DDSLoader.js';
+import * as night from './night.js';
 
 const DATA = '../processed/';
 const app = document.getElementById('app');
@@ -24,12 +25,16 @@ const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
 const scene = new THREE.Scene();
 const SKY_TOP = new THREE.Color('#7fa7d6'), SKY_HOR = new THREE.Color('#dfe8ef');
+// цвета неба днём, в сумерках и ночью (небо и дымка меняются вместе с часом; карта окружения — дневная, ночью гаснет)
+const SKY = { dayTop: SKY_TOP.clone(), dayHor: SKY_HOR.clone(), duskTop: new THREE.Color('#34456f'), duskHor: new THREE.Color('#e09a6a'),
+  nightTop: new THREE.Color('#070b17'), nightHor: new THREE.Color('#262a38') };
+const skyTop = new THREE.Color(), skyHor = new THREE.Color();
 scene.fog = new THREE.Fog(SKY_HOR, 700, 2600);
 {
   const g = new THREE.SphereGeometry(4000, 32, 16);
   const m = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: SKY_TOP }, hor: { value: SKY_HOR } },
+    uniforms: { top: { value: skyTop.copy(SKY_TOP) }, hor: { value: skyHor.copy(SKY_HOR) } },
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
     fragmentShader: 'uniform vec3 top; uniform vec3 hor; varying vec3 vP; void main(){ float t = pow(max(vP.y,0.0),0.55); gl_FragColor = vec4(mix(hor, top, t),1.0); }',
   });
@@ -75,6 +80,7 @@ sun.shadow.mapSize.set(4096, 4096);
 sun.shadow.bias = -0.0005;
 sun.shadow.normalBias = 0.05;
 scene.add(sun, sun.target);
+scene.add(night.root);
 
 // ---------------------------------------------------------------- helpers
 const texLoader = new THREE.TextureLoader(), ddsLoader = new DDSLoader();
@@ -90,6 +96,8 @@ function tex(url, srgb = true, repeat = true) {
   t.anisotropy = maxAniso;
   return t;
 }
+// стекло окон в моделях (по имени материала; ограждения балконов и машины — не окна)
+const isWindowGlass = (m) => !Array.isArray(m) && /glass|glassy/i.test(m?.name || '') && !/rail|car_/i.test(m.name);
 const fmt = (v, d = 1) => (v === null || v === undefined) ? '—' : Number(v).toFixed(d);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -112,12 +120,31 @@ function updateSun() {
   const m = +$('selMonth').value, h = +$('rngHour').value;
   $('lblHour').textContent = `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
   sunInfo = sunDir(m, h);
+  const altDeg = THREE.MathUtils.radToDeg(sunInfo.alt);
   const up = Math.max(0, Math.sin(sunInfo.alt));
-  sun.intensity = sunInfo.alt > 0 ? 0.6 + 2.4 * Math.min(1, up * 2.2) : 0;
-  const warm = 1 - Math.min(1, up * 3);
-  sun.color.setRGB(1, 0.95 - 0.25 * warm, 0.88 - 0.4 * warm);
-  hemi.intensity = 0.25 + 0.5 * Math.min(1, up * 3 + 0.1);
-  renderer.toneMappingExposure = sunInfo.alt > 0 ? 1.0 : 0.7;
+  const { night: N } = night.update(altDeg, h);
+  if (sunInfo.alt > 0) {
+    sun.intensity = 0.6 + 2.4 * Math.min(1, up * 2.2);
+    const warm = 1 - Math.min(1, up * 3);
+    sun.color.setRGB(1, 0.95 - 0.25 * warm, 0.88 - 0.4 * warm);
+    sun.shadow.intensity = 1;
+  } else {
+    // ночь: вместо солнца слабый голубоватый «лунный» свет без теней (карта теней не перерисовывается)
+    sunInfo.v.set(-0.35, 0.6, 0.72).normalize();
+    sun.intensity = 0.35 * N;
+    sun.color.set('#9db2e6');
+    sun.shadow.intensity = 0;
+  }
+  hemi.intensity = THREE.MathUtils.lerp(0.25 + 0.5 * Math.min(1, up * 3 + 0.1), 0.22, N);
+  hemi.color.set('#d6e6ff').lerp(new THREE.Color('#7f93c4'), N);
+  hemi.groundColor.set('#6d6650').lerp(new THREE.Color('#2a2622'), N);
+  scene.environmentIntensity = 0.55 * (1 - 0.8 * N);
+  renderer.toneMappingExposure = 1.0;
+  // небо: день -> сумерки (солнце около горизонта) -> ночь
+  const dusk = Math.max(0, 1 - Math.abs(altDeg + 1.5) / 7.5);
+  skyTop.copy(SKY.dayTop).lerp(SKY.duskTop, dusk * 0.6).lerp(SKY.nightTop, N);
+  skyHor.copy(SKY.dayHor).lerp(SKY.duskHor, dusk * 0.55).lerp(SKY.nightHor, N);
+  scene.fog.color.copy(skyHor);
   tintTrees(m);
   invalidate(true);
 }
@@ -148,6 +175,7 @@ async function main() {
       side: (def.alpha || def.doubleSide) ? THREE.DoubleSide : THREE.FrontSide,
       alphaTest: def.alpha ? 0.2 : 0, transparent: false, alphaToCoverage: !!def.alpha,
     });
+    if (def.win) night.windowsUV(mats[name], def.win);
   }
 
   // рельеф
@@ -159,6 +187,7 @@ async function main() {
     const t = SCENE.terrain.textures?.[o.material.name];
     if (t) {
       o.material = new THREE.MeshStandardMaterial({ map: tex(t, true, false), roughness: 1.0 });
+      night.lampPools(o.material);
       o.receiveShadow = true;
       terrainMeshes.push(o);
     } else o.material = soilMat;
@@ -205,6 +234,7 @@ async function main() {
       const src = mg.scene.getObjectByName(list[0].mesh);
       if (!src?.isMesh) { console.warn('нет меша', list[0].mesh); continue; }
       src.material.roughness = 0.9; src.material.metalness = 0;
+      if (SCENE.models.window_uv?.length) night.windowsAtlas(src.material, SCENE.models.window_uv);
       const im = new THREE.InstancedMesh(src.geometry, src.material, list.length);
       list.forEach((it, i) => {
         o.position.fromArray(it.pos); o.rotation.set(0, it.yaw, 0); o.scale.fromArray(it.scale);
@@ -229,10 +259,17 @@ async function main() {
       root.name = `${lm.tier}_landmark_${lm.bid}`;
       // узлы-соседи, входящие в модель (lm.parts: имя узла -> bid), показывают карточку своего здания
       const partBid = (o) => { for (let p = o; p && p !== root; p = p.parent) if (lm.parts?.[p.name] !== undefined) return lm.parts[p.name]; return lm.bid; };
+      // ночь: стекло окон по имени материала; у моделей с extras.night — окна в атласе фасада и подсветка led
+      const nx = root.userData.night;
       root.traverse((o) => {
         if (!o.isMesh) return;
         o.castShadow = o.receiveShadow = true;
         o.userData = { pick: 'tile', bid: partBid(o) };
+        const mn = o.material?.name;
+        const wr = nx?.window_uv?.[mn];   // стёкла в атласе материала mn: { facade: [[u0, v0, u1, v1, 0], ...] }
+        if (wr?.length) night.windowsAtlas(o.material, wr, { kind: nx.window_kind, lum: false, attr: !!nx.window_attr });
+        else if (mn === 'led') night.led(o.material, nx?.led);
+        else if (isWindowGlass(o.material)) night.windowsWorld(o.material, /athlant|novodvor|mayak/.test(lm.file) ? 'res' : 'office');
       });
       tileRoot.add(root);
     } catch (e) { console.warn('landmark', lm.file, e); }
@@ -269,6 +306,9 @@ async function main() {
     barrierRoot.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#2a2c2e' })));
   }
   if (SCENE.labels) buildLabels(SCENE.labels);
+  // ночь: фонари (точки + пятна света на земле) и заградительные огни высоток
+  if (SCENE.lamps?.length) { night.buildLampMap(SCENE.lamps, SCENE.boundary.load); night.buildLamps(SCENE.lamps); }
+  night.resize(camera, renderer);
 
   // дом — отдельная детальная модель
   try {
@@ -280,6 +320,7 @@ async function main() {
     hg.scene.traverse((o) => {
       if (!o.isMesh) return;
       o.castShadow = o.receiveShadow = true;
+      if (isWindowGlass(o.material)) night.windowsWorld(o.material, 'res', [1.6, 3.0]);
       const bid = homePart(o);
       if (bid !== undefined) o.userData = { pick: 'tile', bid };
       else o.userData.pick = 'home';
@@ -291,6 +332,9 @@ async function main() {
   // деревья
   const tr = await (await fetch(DATA + SCENE.trees)).json();
   buildTrees(tr.trees);
+  // заградительные огни — по готовой геометрии (чанки, ориентиры, дом); на ЖК «Баку» они есть
+  const homeBids = BUILDINGS.filter((b) => b.tier === 'home').map((b) => b.bid);
+  night.buildBeacons([tileRoot, homeRoot], BUILDINGS, homeBids, homeBids[0] ?? null);
 
   updateSun();
   view('home', true);
@@ -593,6 +637,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  night.resize(camera, renderer);
   invalidate();
 });
 
@@ -672,10 +717,11 @@ function frame() {
 
   _lastCamPos.copy(camera.position); _lastTarget.copy(controls.target);
   if (labelRoot.visible && updateLabels(dt)) invalidate();
-  if (shadowDirty) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
+  // ночью теней нет: карту теней не перерисовываем (останется «грязной» до восхода)
+  if (shadowDirty && sun.shadow.intensity > 0) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
 
-window.__dbg = { scene, sun, renderer, camera, controls };
+window.__dbg = { scene, sun, renderer, camera, controls, night };
 main().then(frame).catch((e) => { console.error(e); $('loading').textContent = 'Ошибка загрузки: ' + e.message; });

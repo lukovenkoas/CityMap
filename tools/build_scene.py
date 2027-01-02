@@ -33,6 +33,32 @@ from common import (ROOT, LAT0, LON0, HOME_WAYS, P, to_local, to_geo, path, load
                     HOME_COVER_ST, HOME_PIT_ST, HOME_PARTS, home_rect)
 from glb import Mesher, write_glb  # noqa: E402
 import textures  # noqa: E402
+import ast  # noqa: E402
+
+
+def khr_window_uv():
+    """Окна в атласе хрущёвки (buildings/khrushchyovka/khrushchyovka.py, LAYOUT) — прямоугольники UV glTF
+    [u0, v0, u1, v1, лестница] для ночного режима просмотрщика. Файл читается как текст (нужен Blender для запуска)."""
+    src = open(path('buildings', 'khrushchyovka', 'khrushchyovka.py'), encoding='utf-8').read()
+    vals = {}
+    for node in ast.parse(src).body:
+        if isinstance(node, ast.Assign):
+            for t in node.targets:
+                if isinstance(t, ast.Tuple) and isinstance(node.value, ast.Tuple):
+                    for n, v in zip(t.elts, node.value.elts):
+                        if isinstance(n, ast.Name):
+                            try:
+                                vals[n.id] = ast.literal_eval(v)
+                            except ValueError:
+                                pass
+                elif isinstance(t, ast.Name) and t.id == 'LAYOUT':
+                    vals['LAYOUT'] = ast.literal_eval(node.value)
+    A = vals['A']
+    out = []
+    for k, (c, r, w, h) in vals['LAYOUT'].items():
+        if k.startswith(('W_', 'B_glz', 'BD_')):
+            out.append([c / A, r / A, (c + w) / A, (r + h) / A, 1 if k == 'W_stair' else 0])
+    return out
 import dds  # noqa: E402
 
 NEAR_M = 160.0
@@ -2316,9 +2342,12 @@ def main():
                     (x - w / 3, y + w / 3, z + h)], 'wall_plain', col, -1)
         return z
 
+    lamp_heads = []   # светильники для ночного режима просмотрщика (glTF: x, y вверх, -y)
+
     def lamp(x, y, dx, dy):
         z = pole(x, y, 9.0, 0.2)
         ex, ey = x + dx * 1.8, y + dy * 1.8
+        lamp_heads.append([round(ex, 1), round(z + 8.65, 1), round(-ey, 1)])
         hw = 0.05
         px, py = -dy * hw, dx * hw
         B.hexa(SM, [(x + px, y + py, z + 8.8), (ex + px, ey + py, z + 8.8), (ex - px, ey - py, z + 8.8), (x - px, y - py, z + 8.8),
@@ -2514,6 +2543,17 @@ def main():
         r = g.exterior
         pts = [r.interpolate(d) for d in np.arange(0, r.length, 3.0)] + [Point(r.coords[0])]
         return [[round(p.x, 1), round(p.y, 1), round(float(T.h(p.x, p.y)), 2)] for p in pts]
+    # ночной режим просмотрщика: у фасадов маска стёкол — альфа текстуры (tools/textures.py), окно = ячейка
+    # текстуры (пролёт x этаж); cells — ячеек в текстуре по u и v; kind — какая кривая доли горящих окон по часам
+    win_kind = {'office': 'office', 'glass': 'office', 'shop': 'shop', 'school': 'office', 'ind': 'office'}
+    facade_mats = {}
+    for st in textures.CELLS:
+        name = 'facade_' + st
+        facade_mats[name] = {'map': 'textures/%s.png' % name,
+                             'win': {'cells': list(textures.CELLS[st]), 'kind': win_kind.get(st, 'res')}}
+    facade_mats['facade_office']['roughness'] = 0.5
+    facade_mats['facade_shop']['roughness'] = 0.6
+    facade_mats['facade_glass'].update({'roughness': 0.12, 'metalness': 0.5})
     scene = {
         'name': 'Днепр — участок 1: ЖК «Баку»',
         'origin': {'lat': LAT0, 'lon': LON0},
@@ -2528,15 +2568,9 @@ def main():
                  'center': [55, 40], 'osm_ways': list(HOME_WAYS), 'parts': home_part_bids},
         'boundary': {'core': ring(core), 'load': ring(load)},
         'materials': {
-            'facade_res': {'map': 'textures/facade_res.png'}, 'facade_brick': {'map': 'textures/facade_brick.png'},
-            'facade_panel': {'map': 'textures/facade_panel.png'}, 'facade_house': {'map': 'textures/facade_house.png'},
-            'facade_office': {'map': 'textures/facade_office.png', 'roughness': 0.5},
-            'facade_school': {'map': 'textures/facade_school.png'}, 'facade_ind': {'map': 'textures/facade_ind.png'},
-            'facade_shop': {'map': 'textures/facade_shop.png', 'roughness': 0.6},
-            'facade_stalinka': {'map': 'textures/facade_stalinka.png'},
-            'facade_tower': {'map': 'textures/facade_tower.png'},
-            'facade_glass': {'map': 'textures/facade_glass.png', 'roughness': 0.12, 'metalness': 0.5},
-            'balcony_glz': {'map': 'textures/balcony_glz.png', 'roughness': 0.5},
+            **facade_mats,
+            # балкон: одна ячейка на балкон, поэтому окно задаёт сетка по положению (world)
+            'balcony_glz': {'map': 'textures/balcony_glz.png', 'roughness': 0.5, 'win': {'world': True, 'kind': 'res'}},
             'wall_plain': {'map': 'textures/wall_plain.png'}, 'roof_flat': {'map': 'textures/roof_flat.png'},
             'roof_pitched': {'map': 'textures/roof_pitched.png'},
             'fence_metal': {'map': 'textures/fence_metal.png', 'alpha': True, 'vertexColors': False},
@@ -2546,13 +2580,14 @@ def main():
             'hedge': {'map': 'textures/wall_plain.png', 'roughness': 1.0},
         },
         'barriers': 'barriers.glb',
-        'models': {'file': 'models/khrushchyovka.glb', 'instances': models},
+        'models': {'file': 'models/khrushchyovka.glb', 'instances': models, 'window_uv': khr_window_uv()},
         'landmarks': [{**{k: v for k, v in lm.items() if k != 'oid'}, 'parts': part_bids.get(lm['oid'], {})}
                       for lm in landmarks],
         # азимут сетки главных улиц (Бандери, Філософська, Алексєєнко ~19.6°; Лесі Українки, Яворницького ~110°)
         'street_axis_az': 19.6,
         'street': 'street.glb',
         'wires': wires,
+        'lamps': lamp_heads,
         'labels': labels,
         'todo': todo,
         'detail': {'near_m': NEAR_M, 'tiers': {

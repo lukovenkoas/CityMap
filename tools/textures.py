@@ -23,6 +23,26 @@ CELLS = {'res': (4, 4), 'panel': (4, 4), 'brick': (4, 4), 'house': (2, 2), 'offi
 FH_TEX = {'res': 3.0, 'panel': 2.8, 'brick': 3.2, 'house': 3.0, 'office': 3.6, 'ind': 4.5, 'school': 3.6,
           'shop': 4.0, 'stalinka': 3.4, 'glass': 4.2, 'tower': 2.8}
 
+# Маска стёкол для ночного режима просмотрщика: альфа-канал фасадной текстуры, 255 — стена, 128 — стекло.
+# Рисуется попутно в _glass_fill и не трогает генератор случайных чисел: дневной рисунок не меняется.
+_MASK = {'img': None, 'd': None}
+
+
+def _mask_begin(w, h):
+    _MASK['img'] = Image.new('L', (w, h), 0)
+    _MASK['d'] = ImageDraw.Draw(_MASK['img'])
+
+
+def _save(img, path):
+    """Сохранить фасад: с маской стёкол в альфа-канале, если она начата (_mask_begin)."""
+    if _MASK['img'] is not None:
+        a = 255 - (np.array(_MASK['img'], np.uint16) * 127 // 255).astype(np.uint8)
+        img = img.convert('RGB')
+        img.putalpha(Image.fromarray(a.astype(np.uint8)))
+        _MASK['img'] = _MASK['d'] = None
+    img.save(path)
+
+
 CURTAINS = [(226, 214, 180), (238, 230, 200), (222, 196, 190), (200, 196, 222), (196, 214, 226), (232, 220, 160),
             (210, 220, 190)]
 
@@ -46,6 +66,8 @@ def _glass_fill(d, x0, y0, x1, y1, rng, tint=(62, 70, 78), lit=False):
     """Стекло: вертикальный градиент «неба» + диагональный блик."""
     if x1 <= x0 or y1 <= y0:
         return
+    if _MASK['d'] is not None:
+        _MASK['d'].rectangle([x0, y0, x1, y1], fill=255)
     tint = tuple(int(c + rng.integers(-6, 7)) for c in tint)
     if lit:
         tint = (96, 84, 62)
@@ -139,6 +161,7 @@ def _facade_windows(out_dir, name, rng, base, amp, stains, win_w, win_h, sill_h,
     bay, fh = BAY_W[name], FH_TEX[name]
     W, H = _sheet(nb, nf)
     img = _wall(rng, base, amp, W, H, stains)
+    _mask_begin(W, H)
     d = ImageDraw.Draw(img)
     pxu, pxv = S / bay, S / fh
     for cx0, cy0 in _cells(W, H):
@@ -157,7 +180,7 @@ def _facade_windows(out_dir, name, rng, base, amp, stains, win_w, win_h, sill_h,
             ax = x0 - int(0.95 * pxu) if side else int(x0 + w) + int(0.15 * pxu)
             ax = min(max(cx0 + 2, ax), cx0 + S - int(0.8 * pxu) - 2)
             _ac(d, rng, ax, int(y0 + rng.uniform(0.1, 0.5) * h), pxu)
-    img.save(os.path.join(out_dir, 'facade_%s.png' % name))
+    _save(img, os.path.join(out_dir, 'facade_%s.png' % name))
 
 
 def _facade_tower(out_dir, rng):
@@ -179,6 +202,7 @@ def _facade_tower(out_dir, rng):
     a += tile[(ys / th).astype(int)][:, (xs / tw).astype(int)][:, :, None]
     a -= grid[:, :, None] * 14
     img = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+    _mask_begin(W, H)
     d = ImageDraw.Draw(img)
     for cx0, cy0 in _cells(W, H):
         col = (cx0 // S) % nb
@@ -220,7 +244,7 @@ def _facade_tower(out_dir, rng):
         if rng.random() < 0.12:
             _ac(d, rng, int(spans[1][1]) + 6 if spans[1][1] + pxu * 0.8 < cx0 + S else int(spans[0][0]) - int(0.85 * pxu),
                 int(y0 + 0.3 * (y1 - y0)), pxu)
-    img.save(os.path.join(out_dir, 'facade_tower.png'))
+    _save(img, os.path.join(out_dir, 'facade_tower.png'))
 
 
 def make_all(out_dir):
@@ -247,7 +271,8 @@ def make_all(out_dir):
     _facade_windows(out_dir, 'brick', rng, 228, 3, 4, 1.2, 1.55, 0.95,
                     extra=lambda d, x0, y0, x1, y1: d.rectangle([x0 - 6, y0 - 14, x1 + 6, y0], fill=(206, 206, 204)))
     img = Image.open(os.path.join(out_dir, 'facade_brick.png'))
-    a = np.array(img, np.float32)
+    glass_a = img.getchannel('A')             # маска стёкол: швы кладки её не трогают
+    a = np.array(img.convert('RGB'), np.float32)
     for row, y in enumerate(range(0, H, 8)):     # швы кладки только по стене (не по светлым окнам/откосам)
         off = 0 if row % 2 else 12
         m = (a[y, :, 0] > 214) & (a[y, :, 0] < 245)
@@ -261,7 +286,9 @@ def make_all(out_dir):
     var = rr[yy // 8, (xx + (yy // 8 % 2) * 12) // 24]
     wallm = (a[..., 0] > 200) & (a[..., 0] < 245)
     a[wallm] += var[wallm][:, None]
-    Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(os.path.join(out_dir, 'facade_brick.png'))
+    img = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+    img.putalpha(glass_a)
+    img.save(os.path.join(out_dir, 'facade_brick.png'))
 
     # stalinka — штукатурка, высокие окна, сандрики и межэтажный карниз
     def stal_extra(d, x0, y0, x1, y1):
@@ -286,6 +313,7 @@ def make_all(out_dir):
     nb, nf = CELLS['office']
     W, H = _sheet(nb, nf)
     img = Image.new('RGB', (W, H), (226, 228, 230))
+    _mask_begin(W, H)
     d = ImageDraw.Draw(img)
     for cx0, cy0 in _cells(W, H):
         _glass_fill(d, cx0, cy0, cx0 + S, cy0 + int(S * 0.76), rng, tint=(52, 72, 92))
@@ -294,12 +322,13 @@ def make_all(out_dir):
         if rng.random() < 0.3:
             for y in range(cy0 + 4, cy0 + int(S * 0.76 * rng.uniform(0.3, 0.9)), 4):
                 d.line([cx0 + 6, y, cx0 + S, y], fill=(214, 216, 214))
-    img.save(os.path.join(out_dir, 'facade_office.png'))
+    _save(img, os.path.join(out_dir, 'facade_office.png'))
 
     # glass — навесная стена (стекло + белая сетка импостов/ригелей), для ТРЦ и т.п.
     nb, nf = CELLS['glass']
     W, H = _sheet(nb, nf)
     img = Image.new('RGB', (W, H), (240, 240, 240))
+    _mask_begin(W, H)
     d = ImageDraw.Draw(img)
     for cx0, cy0 in _cells(W, H):
         _glass_fill(d, cx0, cy0, cx0 + S, cy0 + S, rng, tint=(70, 96, 112))
@@ -307,7 +336,7 @@ def make_all(out_dir):
         for f in (0.0, 0.62):
             y = cy0 + int(S * f)
             d.rectangle([cx0, y, cx0 + S, y + 7], fill=(246, 246, 246))
-    img.save(os.path.join(out_dir, 'facade_glass.png'))
+    _save(img, os.path.join(out_dir, 'facade_glass.png'))
 
     # ind — профлист/панели + ленточное окно у верха
     nb, nf = CELLS['ind']
@@ -316,18 +345,20 @@ def make_all(out_dir):
     a = np.array(img, np.float32)
     a[:, :] *= (0.94 + 0.06 * (np.sin(np.arange(W) / 6.0) > 0))[None, :, None]
     img = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+    _mask_begin(W, H)
     d = ImageDraw.Draw(img)
     for cx0, cy0 in _cells(W, H):
         _window(d, rng, cx0 + 14, cy0 + int(0.1 * S), cx0 + S - 14, cy0 + int(0.36 * S), kind='pvc3', recess=3)
         if rng.random() < 0.5:
             d.rectangle([cx0 + 40, cy0 + int(0.55 * S), cx0 + 110, cy0 + S], fill=(150, 152, 150))
             d.rectangle([cx0 + 40, cy0 + int(0.55 * S), cx0 + 110, cy0 + int(0.55 * S) + 4], fill=(110, 110, 110))
-    img.save(os.path.join(out_dir, 'facade_ind.png'))
+    _save(img, os.path.join(out_dir, 'facade_ind.png'))
 
     # shop — витрины, двери, вывески разных цветов (первый этаж)
     nb, nf = CELLS['shop']
     W, H = _sheet(nb, nf)
     img = _wall(rng, 236, 4, W, H, 4)
+    _mask_begin(W, H)
     d = ImageDraw.Draw(img)
     signs = [(196, 48, 40), (40, 86, 160), (36, 128, 72), (236, 180, 40), (240, 240, 236), (60, 60, 64), (210, 100, 30)]
     for i, (cx0, cy0) in enumerate(_cells(W, H)):
@@ -341,7 +372,7 @@ def make_all(out_dir):
         if i % 2 == 0:   # дверь
             d.rectangle([cx0 + S // 2 - 26, cy0 + int(0.3 * S), cx0 + S // 2 + 26, cy0 + S], fill=(70, 72, 74))
             _glass_fill(d, cx0 + S // 2 - 20, cy0 + int(0.34 * S), cx0 + S // 2 + 20, cy0 + S - 8, rng)
-    img.save(os.path.join(out_dir, 'facade_shop.png'))
+    _save(img, os.path.join(out_dir, 'facade_shop.png'))
 
     # остеклённый балкон/лоджия: один пролёт x один этаж; низ — экран, верх — рамы
     img = Image.new('RGB', (S, S), (236, 236, 234))
@@ -349,6 +380,7 @@ def make_all(out_dir):
     a = np.array(img, np.float32)
     a[int(S * 0.6):, :] *= (0.93 + 0.07 * (np.sin(np.arange(S) / 3.0) > 0))[None, :, None]
     img = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+    _mask_begin(S, S)
     d = ImageDraw.Draw(img)
     d.rectangle([0, 0, S, 8], fill=(200, 200, 198))
     for k in range(3):
@@ -356,7 +388,7 @@ def make_all(out_dir):
         _window(d, rng, x0 + 2, 8, x0 + S // 3 - 2, int(S * 0.6) - 2, kind=rng.choice(['pvc', 'curt', 'old', 'blind']),
                 fw=6, recess=0)
     d.rectangle([0, int(S * 0.6) - 3, S, int(S * 0.6) + 3], fill=(170, 170, 168))
-    img.save(os.path.join(out_dir, 'balcony_glz.png'))
+    _save(img, os.path.join(out_dir, 'balcony_glz.png'))
 
     # plain — стена без окон (цоколь, парапет, торцы)
     _wall(rng, 236, 5, S, S, 5).save(os.path.join(out_dir, 'wall_plain.png'))
